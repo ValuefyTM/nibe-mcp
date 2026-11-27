@@ -1,0 +1,23 @@
+name = "nibe-mcp"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Scriere dezactivată implicit. Schimbă în "true" când vrei să poți modifica setări.
+[vars]
+ALLOW_WRITE = "false"
+MYUPLINK_LANG = "en-US"
+
+# Colectare istoric la 15 minute
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Istoric: baza D1 "nibe-istoric" (ID-ul nu este secret)
+[[d1_databases]]
+binding = "DB"
+database_name = "nibe-istoric"
+database_id = "9b7d5703-1f37-4d24-9034-a3faaff20ee5"
+
+# Secrete (nu se scriu aici):
+#   npx wrangler secret put MYUPLINK_CLIENT_ID
+#   npx wrangler secret put MYUPLINK_CLIENT_SECRET
+#   npx wrangler secret put MCP_SECRET
