@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Casa">
 <meta name="robots" content="noindex,nofollow">
 <title>Casa Aron Gabor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -152,6 +155,22 @@ svg.i.plin{stroke:none}
 .doua b small{font-weight:400;font-size:12px;color:var(--ink3)}
 .doua em{display:block;font-style:normal;font-size:11.5px;color:var(--ink3)}
 
+.ver{padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.ver .semn{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:var(--oprit)}
+.ver.ok .semn{background:var(--ok)}
+.ver.atentie .semn{background:#f5b83d}
+.ver.problema .semn{background:var(--apa)}
+.ver.atentie{border-color:rgba(245,184,61,.5)}
+.ver.problema{border-color:rgba(232,100,74,.7)}
+.ver h3{font-size:14px;font-weight:700}
+.ver .niv{font-size:11.5px;color:var(--ink3)}
+.ver.atentie .niv{color:#f5b83d}.ver.problema .niv{color:#ff8f78}
+.ver .val{font-size:13px;color:var(--ink2);margin-top:1px}
+.ver .sfat{font-size:13px;margin-top:6px}
+.insigna{position:absolute;top:6px;right:22%;min-width:18px;height:18px;border-radius:9px;background:#f5b83d;color:#1c1305;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.bara button{position:relative}
+.plin{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:14px;border:0;background:linear-gradient(#ffab38,#f58a0b);color:var(--or-ink);font-weight:800;width:100%}
+.plin:disabled{opacity:.5;cursor:not-allowed}
 .pret{display:inline-flex;align-items:center;gap:8px;background:var(--card2);border-radius:12px;padding:0 12px;height:44px;flex:none}
 .pret input{width:56px;background:none;border:0;font-size:17px;font-weight:700;text-align:right}
 .pret input:focus{outline:none}
@@ -189,6 +208,8 @@ a{color:var(--ink)}
   <symbol id="i-auto" viewBox="0 0 24 24"><path d="M20 4C10 4 5 9 5 15c0 2 1 4 1 4M6 19c8 1 13-4 14-15M6 19c1-5 4-8 8-10"/></symbol>
   <symbol id="i-stat" viewBox="0 0 24 24"><path d="M5 20v-5M10 20v-9M15 20V7M20 20V4"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></symbol>
+  <symbol id="i-scut" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-clopot" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
   <symbol id="i-ceas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 </svg>
 
@@ -340,7 +361,19 @@ a{color:var(--ink)}
     <p class="nota">Statisticile se calculează din citirile pompei, salvate la 15 minute. Consumul pe ore vine din contorul pompei.</p>
   </section>
 
+  <section id="v-ver" class="col" aria-label="Verificări" hidden>
+    <p class="nota" id="verRezumat">Se verifică…</p>
+    <div id="verLista" class="col"></div>
+    <p class="nota">Verificările rulează singure la 15 minute. Pragurile sunt orientative și se pot regla după câteva zile de date.</p>
+  </section>
+
   <section id="v-set" class="col" aria-label="Setări" hidden>
+    <div class="card" style="padding:12px 14px">
+      <h2 class="titlu"><svg class="i" aria-hidden="true"><use href="#i-clopot"/></svg>Notificări</h2>
+      <p class="nota" id="pushStare" style="margin:6px 0 10px">Se verifică…</p>
+      <button class="plin" id="pushBtn" type="button" hidden>Activează notificările</button>
+      <button class="buton" id="pushTest" type="button" style="width:100%;margin-top:8px;color:var(--ink)" hidden>Trimite o notificare de probă</button>
+    </div>
     <div class="card linie" style="padding:10px 10px 10px 14px">
       <div><b style="font-size:14px;font-weight:700"><label for="pret">Preț pe kWh</label></b><div class="nota">Pentru estimarea costului, păstrat doar pe acest dispozitiv</div></div>
       <div class="pret"><input id="pret" type="text" inputmode="decimal" placeholder="–" aria-describedby="pretU"><span id="pretU" style="color:var(--ink3)">lei</span></div>
@@ -360,6 +393,7 @@ a{color:var(--ink)}
 <div class="bara"><nav aria-label="Secțiuni">
   <button data-v="sistem" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-casa"/></svg><span>Sistem</span></button>
   <button data-v="stat"><svg class="i" aria-hidden="true"><use href="#i-stat"/></svg><span>Statistici</span></button>
+  <button data-v="ver"><svg class="i" aria-hidden="true"><use href="#i-scut"/></svg><span>Verificări</span><span class="insigna" id="insigna" hidden></span></button>
   <button data-v="set"><svg class="i" aria-hidden="true"><use href="#i-set"/></svg><span>Setări</span></button>
 </nav></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -750,9 +784,10 @@ a{color:var(--ink)}
 
   function arataVedere(nume) {
     vedere = nume;
-    $("v-sistem").hidden = nume !== "sistem"; $("v-stat").hidden = nume !== "stat"; $("v-set").hidden = nume !== "set";
+    $("v-sistem").hidden = nume !== "sistem"; $("v-stat").hidden = nume !== "stat"; $("v-set").hidden = nume !== "set"; $("v-ver").hidden = nume !== "ver";
     document.querySelectorAll(".bara button").forEach(function (b) { if (b.getAttribute("data-v") === nume) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-    pune("titluPagina", nume === "stat" ? "Statistici" : nume === "set" ? "Setări" : "Casa Aron Gabor");
+    pune("titluPagina", nume === "stat" ? "Statistici" : nume === "set" ? "Setări" : nume === "ver" ? "Verificări" : "Casa Aron Gabor");
+    if (nume === "ver") incarcaVerificari();
     pune("subtitlu", nume === "sistem" ? "NIBE AMS 10-16 + SMO S40" : "Casa Aron Gabor");
     if (nume === "stat" && !statIncarcat) incarcaStatistici();
     window.scrollTo(0, 0);
@@ -786,6 +821,75 @@ a{color:var(--ink)}
     });
   })();
 
+  // ---------- verificări ----------
+  var NIVEL = { ok: "În regulă", atentie: "De urmărit", problema: "Problemă", necunoscut: "Se adună date" };
+  function incarcaVerificari() {
+    return cere("api/verificari").then(function (j) {
+      var l = j.lista || [], n = j.deUrmarit || 0;
+      var ins = $("insigna"); ins.hidden = !n; ins.textContent = n;
+      pune("verRezumat", n ? (n === 1 ? "Un lucru cere atenție." : n + " lucruri cer atenție.") : "Totul arată în regulă.");
+      $("verLista").innerHTML = l.map(function (x) {
+        return '<div class="card ver ' + escapa(x.nivel) + '"><span class="semn" aria-hidden="true"></span><div style="min-width:0"><div class="niv">' + (NIVEL[x.nivel] || "") + "</div><h3>" + escapa(x.titlu) + '</h3><div class="val">' + escapa(x.valoare) + "</div>" + (x.sfat ? '<div class="sfat">' + escapa(x.sfat) + "</div>" : "") + "</div></div>";
+      }).join("");
+    }).catch(function (e) { pune("verRezumat", "Verificările nu au putut fi încărcate: " + e.message); });
+  }
+
+  // ---------- aplicație instalabilă și notificări ----------
+  var swReg = null;
+  function cheieOcteti(b64) {
+    var s = atob((b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+  function instalata() { return window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches); }
+  function starePush() {
+    var st = $("pushStare"), btn = $("pushBtn"), test = $("pushTest");
+    btn.hidden = true; test.hidden = true;
+    if (!("serviceWorker" in navigator) || !swReg) { st.textContent = "Acest browser nu poate primi notificări."; return; }
+    if (!("PushManager" in window) || !("Notification" in window)) {
+      st.textContent = /iphone|ipad/i.test(navigator.userAgent) && !instalata()
+        ? "Pe iPhone, notificările merg doar din aplicația instalată: în Safari apasă Partajare, apoi „Adaugă pe ecranul principal”, și deschide de acolo."
+        : "Acest browser nu poate primi notificări.";
+      return;
+    }
+    if (Notification.permission === "denied") { st.textContent = "Notificările sunt blocate pentru această aplicație. Le poți permite din setările telefonului."; return; }
+    swReg.pushManager.getSubscription().then(function (sub) {
+      if (sub) {
+        st.textContent = "Notificările sunt active pe acest dispozitiv. Primești una când o verificare se înrăutățește.";
+        btn.hidden = false; btn.textContent = "Oprește notificările"; btn.onclick = function () { opreste(sub); };
+        test.hidden = false;
+      } else {
+        st.textContent = "Primești o notificare când pompa are o alarmă, randamentul scade sau altă verificare se înrăutățește.";
+        btn.hidden = false; btn.textContent = "Activează notificările"; btn.onclick = porneste;
+      }
+    });
+  }
+  function porneste() {
+    $("pushBtn").disabled = true;
+    Notification.requestPermission().then(function (p) {
+      if (p !== "granted") throw new Error("Nu ai permis notificările.");
+      return cere("api/push-cheie");
+    }).then(function (j) {
+      return swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cheieOcteti(j.cheie) });
+    }).then(function (sub) {
+      return cere("api/abonare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
+    }).then(function () { toast("Notificări activate"); }).catch(function (e) { toast(e.message || "Nu s-au putut activa notificările.", true); })
+      .then(function () { $("pushBtn").disabled = false; starePush(); });
+  }
+  function opreste(sub) {
+    cere("api/dezabonare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) })
+      .catch(function () {}).then(function () { return sub.unsubscribe(); }).then(function () { toast("Notificări oprite"); starePush(); });
+  }
+  $("pushTest").addEventListener("click", function () {
+    cere("api/push-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then(function (j) { toast(j.trimise ? "Trimisă. Ar trebui să apară în câteva secunde." : "Serviciul de notificări nu a acceptat trimiterea.", !j.trimise); })
+      .catch(function (e) { toast(e.message, true); });
+  });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").then(function (r) { swReg = r; starePush(); }).catch(function () { starePush(); });
+  } else { starePush(); }
+  if (location.hash === "#verificari") setTimeout(function () { arataVedere("ver"); }, 0);
+
   function deseneaza() {
     var st = stareCalc();
     deseneazaAntet(st); deseneazaExterior(st); deseneazaInterior(st); deseneazaSetari();
@@ -797,8 +901,9 @@ a{color:var(--ink)}
       if (!S) toast("Nu pot citi pompa: " + e.message, true);
     });
   }
-  incarca();
+  incarca().then(incarcaVerificari);
   setInterval(function () { if (!document.hidden) incarca(); }, 60000);
+  setInterval(function () { if (!document.hidden) incarcaVerificari(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden && statIncarcat) incarcaStatistici(); }, 15 * 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { incarca(); if (statIncarcat && vedere === "stat") incarcaStatistici(); } });
 })();

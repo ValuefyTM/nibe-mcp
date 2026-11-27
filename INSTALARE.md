@@ -70,6 +70,12 @@ Pe telefon o poți adăuga pe ecranul principal (Partajare → Adaugă pe ecranu
 
 Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`. Temperatura dorită la parter se trimite și coloanei principale, fiindcă senzorii lor stau în aceeași cutie. Pagina se editează în `panou.html`, imaginile stau în `img/`; `panou.js` și `imagini.js` sunt generate la deploy cu `node build.mjs`.
 
+### Aplicație instalată și notificări
+
+Panoul este o aplicație web instalabilă. Pe iPhone: deschide adresa în Safari, Partajare → „Adaugă pe ecranul principal”, apoi deschide aplicația de pe ecranul principal. În Setări → Notificări apeși „Activează notificările”. Pe iPhone notificările merg doar din aplicația instalată (iOS 16.4 sau mai nou).
+
+Ecranul **Verificări** arată ce evaluează serverul la fiecare 15 minute: alarme, legătura cu pompa, randament, reprizele compresorului, rezistența electrică, tur cerut, debit, apă caldă. O notificare pleacă doar când o verificare se înrăutățește, nu la fiecare rulare. Cheile de semnare și abonările stau în baza D1 (tabelele `config` și `abonari`).
+
 ### Link scurt, cu parolă
 
 1. La worker: Settings → Domains & Routes → Add → Custom domain, de exemplu `pompa.domeniul-tau.ro` (domeniul trebuie să fie în contul Cloudflare).

@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.0.0";
+const VERSIUNE = "2.1.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -164,6 +164,8 @@ async function asiguraSchema(db) {
     db.prepare(
       "CREATE TABLE IF NOT EXISTS parametri (device_id TEXT NOT NULL, parameter_id TEXT NOT NULL, name TEXT, unit TEXT, category TEXT, PRIMARY KEY (device_id, parameter_id)) WITHOUT ROWID"
     ),
+    db.prepare("CREATE TABLE IF NOT EXISTS config (cheie TEXT PRIMARY KEY, valoare TEXT) WITHOUT ROWID"),
+    db.prepare("CREATE TABLE IF NOT EXISTS abonari (endpoint TEXT PRIMARY KEY, creat INTEGER) WITHOUT ROWID"),
   ]);
   schemaGata = true;
 }
@@ -581,6 +583,267 @@ async function seteazaDinPanou(env, id, valoare) {
   return { ok: true, id, valoare: val, raspuns: rasp };
 }
 
+// ---------------------------------------------------------------------------
+// Configurare păstrată în D1 (chei VAPID, abonări push, ultima alertă)
+// ---------------------------------------------------------------------------
+
+async function cfgGet(env, cheie) {
+  const r = await env.DB.prepare("SELECT valoare FROM config WHERE cheie = ?1").bind(cheie).first();
+  if (!r) return null;
+  try {
+    return JSON.parse(r.valoare);
+  } catch {
+    return null;
+  }
+}
+
+async function cfgSet(env, cheie, valoare) {
+  await env.DB.prepare("INSERT OR REPLACE INTO config (cheie, valoare) VALUES (?1, ?2)").bind(cheie, JSON.stringify(valoare)).run();
+}
+
+// ---------------------------------------------------------------------------
+// Notificări push (Web Push cu VAPID, fără conținut: textul îl cere aplicația de la server)
+// ---------------------------------------------------------------------------
+
+function b64url(octeti) {
+  let s = "";
+  const a = octeti instanceof Uint8Array ? octeti : new Uint8Array(octeti);
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function vapid(env) {
+  let v = await cfgGet(env, "vapid");
+  if (v && v.pub && v.jwk) return v;
+  const pereche = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  v = { pub: b64url(await crypto.subtle.exportKey("raw", pereche.publicKey)), jwk: await crypto.subtle.exportKey("jwk", pereche.privateKey) };
+  await cfgSet(env, "vapid", v);
+  return v;
+}
+
+async function jwtVapid(v, aud, sub) {
+  const enc = new TextEncoder();
+  const cap = b64url(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const corp = b64url(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub })));
+  const cheie = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const semn = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, cheie, enc.encode(cap + "." + corp));
+  return cap + "." + corp + "." + b64url(semn);
+}
+
+async function trimitePush(env) {
+  const rez = { trimise: 0, esuate: 0, sterse: 0 };
+  if (!env.DB) return rez;
+  await asiguraSchema(env.DB);
+  const ab = (await env.DB.prepare("SELECT endpoint FROM abonari").all()).results;
+  if (!ab.length) return rez;
+  const v = await vapid(env);
+  const sub = (await cfgGet(env, "origine")) || "https://workers.dev";
+  const jwtPe = {};
+  for (const a of ab.slice(0, 20)) {
+    try {
+      const aud = new URL(a.endpoint).origin;
+      if (!jwtPe[aud]) jwtPe[aud] = await jwtVapid(v, aud, sub);
+      const r = await fetch(a.endpoint, {
+        method: "POST",
+        headers: { TTL: "86400", Urgency: "high", Authorization: `vapid t=${jwtPe[aud]}, k=${v.pub}`, "Content-Length": "0" },
+      });
+      if (r.status === 404 || r.status === 410) {
+        await env.DB.prepare("DELETE FROM abonari WHERE endpoint = ?1").bind(a.endpoint).run();
+        rez.sterse++;
+      } else if (r.ok) rez.trimise++;
+      else rez.esuate++;
+    } catch {
+      rez.esuate++;
+    }
+  }
+  return rez;
+}
+
+async function rutePush(request, env, actiune) {
+  if (!env.DB) return json({ ok: false, eroare: "Notificările au nevoie de baza de date D1." }, 503);
+  await asiguraSchema(env.DB);
+  const url = new URL(request.url);
+  if (actiune === "push-cheie" && request.method === "GET") {
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM abonari").first();
+    return json({ cheie: (await vapid(env)).pub, abonati: Number(n && n.n) || 0 });
+  }
+  if (actiune === "alerta" && request.method === "GET") {
+    return json((await cfgGet(env, "alerta")) || { titlu: "Casa Aron Gabor", text: "Deschide aplicația pentru detalii." });
+  }
+  if (request.method !== "POST") return null;
+  let corp = {};
+  try {
+    corp = await request.json();
+  } catch {
+    corp = {};
+  }
+  if (actiune === "abonare") {
+    const ep = corp && corp.endpoint;
+    let gazda = "";
+    try {
+      const u = new URL(String(ep));
+      if (u.protocol === "https:") gazda = u.hostname;
+    } catch {
+      gazda = "";
+    }
+    // doar serviciile de push ale browserelor, ca serverul să nu poată fi pus să apeleze adrese arbitrare
+    const permis = /(^|\.)push\.apple\.com$|(^|\.)googleapis\.com$|(^|\.)push\.services\.mozilla\.com$|(^|\.)notify\.windows\.com$/.test(gazda);
+    if (!permis || String(ep).length > 1000) return json({ ok: false, eroare: "Abonare nerecunoscută." }, 400);
+    await env.DB.prepare("INSERT OR REPLACE INTO abonari (endpoint, creat) VALUES (?1, ?2)").bind(String(ep), Math.floor(Date.now() / 1000)).run();
+    await env.DB.prepare("DELETE FROM abonari WHERE endpoint NOT IN (SELECT endpoint FROM abonari ORDER BY creat DESC LIMIT 20)").run();
+    await cfgSet(env, "origine", url.origin);
+    return json({ ok: true });
+  }
+  if (actiune === "dezabonare") {
+    await env.DB.prepare("DELETE FROM abonari WHERE endpoint = ?1").bind(String((corp && corp.endpoint) || "")).run();
+    return json({ ok: true });
+  }
+  if (actiune === "push-test") {
+    await cfgSet(env, "alerta", { ts: Date.now(), titlu: "Notificările funcționează", text: "Așa vei fi anunțat când pompa are nevoie de atenție." });
+    return json({ ok: true, ...(await trimitePush(env)) });
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Verificări automate
+// ---------------------------------------------------------------------------
+
+const RANG = { ok: 0, necunoscut: 0, atentie: 1, problema: 2 };
+let verifCache = null; // { date, expira }
+
+async function verificari(env, p, alarme, actualizat) {
+  const acum = Math.floor(Date.now() / 1000);
+  const v = (id) => (p[id] && typeof p[id].v === "number" && p[id].v > -3000 ? p[id].v : null);
+  const n1 = (x, z) => (x == null ? "–" : String(rotund(x, z == null ? 1 : z)).replace(".", ","));
+  const lista = [];
+  const pune = (id, nivel, titlu, valoare, sfat, push) => lista.push({ id, nivel, titlu, valoare, sfat, push: push !== false });
+
+  // 1. alarme ale pompei
+  if (alarme && alarme.length) pune("alarma", "problema", "Alarmă pe pompă", `${alarme.length} activă: ${alarme[0].titlu || "alarmă " + alarme[0].nr}`, "Vezi detaliile în myUplink sau pe ecranul SMO S40. Dacă revine, sună instalatorul.");
+  else pune("alarma", "ok", "Alarme pe pompă", "niciuna activă", "");
+
+  // 2. date proaspete
+  const vechi = actualizat ? Math.round((Date.now() - actualizat) / 60000) : null;
+  if (vechi != null && vechi > 180) pune("legatura", "problema", "Pompa nu mai trimite date", `ultima valoare nouă acum ${vechi} min`, "Verifică Wi-Fi-ul din camera tehnică și că SMO S40 apare conectat în myUplink.");
+  else pune("legatura", "ok", "Legătura cu pompa", vechi == null ? "activă" : `date de acum ${vechi} min`, "");
+
+  const wifi = v("61561");
+  if (wifi != null && wifi < 30) pune("wifi", "atentie", "Semnal Wi-Fi slab", `${n1(wifi, 0)}%`, "Apropie routerul sau pune un repetor lângă camera tehnică.", false);
+  else pune("wifi", "ok", "Semnal Wi-Fi", wifi == null ? "–" : `${n1(wifi, 0)}%`, "");
+
+  // 3. setări
+  const rP = v("48352"), rE = v("48353"), sP = v("45002"), sE = v("45003"), sC = v("45001");
+  if (rP != null && rE != null && sP != null && sE != null && sP < rP - 1 && sE < rE - 1) {
+    pune("zone", "atentie", "Zonele nu cer căldură", `dorit ${n1(sP)}° și ${n1(sE)}°, în casă ${n1(rP)}° și ${n1(rE)}°`, "Dacă vrei temperatura de acum, ridică valorile dorite până la ea. Altfel casa se răcește până la valoarea setată.", false);
+  } else pune("zone", "ok", "Temperaturile dorite", sP == null ? "–" : `parter ${n1(sP)}°, etaj ${n1(sE)}°`, "");
+  if (sC != null && sP != null && Math.abs(sC - sP) >= 0.5) pune("coloana", "atentie", "Coloana și parterul au ținte diferite", `coloană ${n1(sC)}°, parter ${n1(sP)}°`, "Senzorii lor stau în aceeași cutie. Schimbă o dată temperatura de la parter din aplicație și se aliniază singure.", false);
+
+  // 4. funcționare acum
+  const hz = v("3096") || 0, degiv = v("3098") === 1, apa = (v("2002") || 0) !== 0;
+  const incalzeste = hz > 0 && !degiv && !apa;
+  const cCol = v("1708"), cPar = v("1707"), cEt = v("1706");
+  if (incalzeste && cCol != null && cPar != null && cEt != null && cCol - Math.max(cPar, cEt) > 4) {
+    pune("curba", "atentie", "Pompa face apă mai caldă decât cer zonele", `coloană ${n1(cCol)}°, zone cel mult ${n1(Math.max(cPar, cEt))}°`, "Coboară curba sistemului 1 cu o treaptă (meniul 1.30.1) sau ridică temperaturile dorite pe zone.", false);
+  } else pune("curba", "ok", "Tur cerut de coloană și de zone", cCol == null ? "–" : `coloană ${n1(cCol)}°, zone ${n1(Math.max(cPar || 0, cEt || 0))}°`, "");
+  const gm = v("781");
+  if (gm != null && gm < -400) pune("gm", "problema", "Pompa nu ține pasul cu cererea", `grade-minute ${n1(gm, 0)}`, "Dacă durează mai mult de câteva ore pe ger, verifică filtrele și debitul. Altfel poate porni rezistența electrică.");
+  else pune("gm", "ok", "Grade-minute", gm == null ? "–" : n1(gm, 0), "");
+  const bSus = v("11");
+  if (bSus != null && bSus < 42) pune("boiler", "atentie", "Apă caldă puțină în boiler", `${n1(bSus)}° sus`, "Apasă „Mai multă apă caldă” sau treci cantitatea pe Medie.");
+  else pune("boiler", "ok", "Apă caldă", bSus == null ? "–" : `${n1(bSus)}° sus`, "");
+  if ((v("24391") || 0) > 0) pune("rezistenta", "atentie", "Rezistența electrică lucrează acum", `${n1(v("24391"), 0)} W`, "E normal doar la ger puternic sau la ciclul antilegionella. Altfel verifică de ce compresorul nu ajunge.");
+
+  // 5. din istoric
+  if (env.DB) {
+    await asiguraSchema(env.DB);
+    const dev = await dispozitivImplicit(env);
+    const fn = await functionareJson(env, 24);
+    const merge = fn.incalzire + fn.apa + fn.degivrare;
+    if (fn.citiri >= 32 && fn.porniri != null && fn.porniri > 0) {
+      const med = (merge * 15) / fn.porniri;
+      const val = `${fn.porniri} porniri în 24 h, în medie ${n1(med, 0)} min`;
+      if (med < 10) pune("ciclare", "problema", "Compresorul pornește și se oprește prea des", val, "Ține zonele deschise (temperaturi dorite egale cu cele reale) și cere instalatorului să coboare pragul de pornire la grade-minute.");
+      else if (med < 20) pune("ciclare", "atentie", "Reprize scurte ale compresorului", val, "Urmărește câteva zile. Dacă rămâne așa la vreme blândă, coboară pragul de pornire la grade-minute.");
+      else pune("ciclare", "ok", "Reprizele compresorului", val, "");
+      if (fn.citiri >= 32 && fn.degivrare / fn.citiri > 0.15) pune("degivrare", "atentie", "Degivrări dese", `${n1((fn.degivrare / fn.citiri) * 100, 0)}% din timp`, "E normal la 0–5 °C cu ceață. Dacă apare pe vreme uscată, verifică unitatea exterioară să nu fie obturată.", false);
+    } else pune("ciclare", "necunoscut", "Reprizele compresorului", "se adună date", "");
+
+    const en = (await energieJson(env, 24 * 8)).ore;
+    const sum = (a, i) => a.reduce((s, x) => s + (x[i] || 0), 0);
+    const zi = en.filter((x) => x[0] >= acum - 25 * 3600);
+    const inainte = en.filter((x) => x[0] < acum - 25 * 3600);
+    const c24 = sum(zi, 1), p24 = sum(zi, 2), r24 = sum(zi, 3);
+    if (zi.length >= 12 && c24 > 2) {
+      const cop = p24 / c24;
+      const cI = sum(inainte, 1), copI = cI > 10 ? sum(inainte, 2) / cI : null;
+      if (cop < 2.5) pune("cop", "problema", "Randament foarte mic", `${n1(cop)} în ultimele 24 h`, "Verifică dacă a lucrat rezistența, dacă turul e prea cald sau dacă unitatea exterioară e înghețată.");
+      else if (copI && cop < copI * 0.85) pune("cop", "atentie", "Randamentul a scăzut", `${n1(cop)} acum, ${n1(copI)} media zilelor dinainte`, "Poate fi doar vremea mai rece. Dacă afară e la fel, verifică turul cerut și degivrările.");
+      else if (cop < 3) pune("cop", "atentie", "Randament sub așteptări", `${n1(cop)} în ultimele 24 h`, "La pardoseală ar trebui peste 3,5 la vreme blândă. Coboară curba dacă turul trece de 30 °C.", false);
+      else pune("cop", "ok", "Randament", `${n1(cop)} în ultimele 24 h`, "");
+    } else pune("cop", "necunoscut", "Randament", "se adună date", "");
+    if (r24 > 0.2) pune("rezistenta24", "atentie", "Rezistența electrică a consumat curent", `${n1(r24)} kWh în 24 h`, "Verifică în Statistici când a pornit. Dacă nu a fost ger, cere instalatorului să limiteze temperatura sub care are voie să pornească.");
+    else pune("rezistenta24", "ok", "Rezistența electrică", "nu a consumat în ultimele 24 h", "");
+
+    const dt = await env.DB.prepare(
+      `SELECT AVG(tur - ret) AS d, COUNT(*) AS n FROM (SELECT ts,
+         MAX(CASE WHEN parameter_id = '2494' THEN value END) AS tur, MAX(CASE WHEN parameter_id = '2491' THEN value END) AS ret,
+         MAX(CASE WHEN parameter_id = '3096' THEN value END) AS hz, COALESCE(MAX(CASE WHEN parameter_id = '3098' THEN value END), 0) AS def,
+         COALESCE(MAX(CASE WHEN parameter_id = '2002' THEN value END), 0) AS apa
+       FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN ('2494', '2491', '3096', '3098', '2002') GROUP BY ts)
+       WHERE hz > 0 AND def = 0 AND apa = 0 AND tur IS NOT NULL AND ret IS NOT NULL`
+    ).bind(dev, acum - 6 * 3600).first();
+    if (dt && Number(dt.n) >= 4) {
+      const d = Number(dt.d);
+      if (d < 1.5) pune("debit", "atentie", "Diferență mică între tur și retur la pompă", `${n1(d)}° în medie`, "Pompa de circulație merge prea tare. Cere instalatorului să o treacă pe mod automat, cu ținta de 5°.", false);
+      else if (d > 8) pune("debit", "atentie", "Diferență mare între tur și retur la pompă", `${n1(d)}° în medie`, "Debit prea mic: verifică filtrele, robineții și că zonele sunt deschise.");
+      else pune("debit", "ok", "Diferența tur–retur la pompă", `${n1(d)}° în medie`, "");
+    } else pune("debit", "necunoscut", "Diferența tur–retur la pompă", "se adună date", "");
+
+    const leg = await env.DB.prepare("SELECT MAX(value) AS mx, MIN(ts) AS t0 FROM citiri WHERE device_id = ?1 AND parameter_id = '11' AND ts >= ?2").bind(dev, acum - 14 * 86400).first();
+    if (leg && leg.t0 != null && acum - Number(leg.t0) > 13 * 86400) {
+      if (Number(leg.mx) < 60) pune("legionella", "atentie", "Boilerul nu a ajuns la 60° în ultimele 14 zile", `maxim ${n1(Number(leg.mx))}°`, "Activează creșterea periodică a temperaturii apei calde din meniul de apă caldă al pompei.", false);
+      else pune("legionella", "ok", "Protecție antilegionella", `maxim ${n1(Number(leg.mx))}° în 14 zile`, "");
+    }
+  }
+  lista.sort((a, b) => RANG[b.nivel] - RANG[a.nivel] || (a.nivel === "necunoscut") - (b.nivel === "necunoscut"));
+  return lista;
+}
+
+async function verificariJson(env) {
+  const acum = Date.now();
+  if (verifCache && verifCache.expira > acum) return verifCache.date;
+  const s = await stare(env);
+  const lista = await verificari(env, s.p, s.alarme, s.actualizat);
+  const date = { ts: acum, lista, deUrmarit: lista.filter((x) => RANG[x.nivel] > 0).length };
+  verifCache = { date, expira: acum + 60_000 };
+  return date;
+}
+
+// Rulat de cron: compară cu starea de data trecută și anunță doar ce s-a înrăutățit.
+async function verificaSiAnunta(env) {
+  if (!env.DB) return;
+  stareCache = null;
+  const s = await stare(env);
+  const lista = await verificari(env, s.p, s.alarme, s.actualizat);
+  const vechi = (await cfgGet(env, "stari")) || {};
+  const noi = {};
+  const deAnuntat = [];
+  for (const x of lista) {
+    noi[x.id] = x.nivel;
+    if (x.push && RANG[x.nivel] > 0 && RANG[x.nivel] > (RANG[vechi[x.id]] || 0)) deAnuntat.push(x);
+  }
+  await cfgSet(env, "stari", noi);
+  if (!deAnuntat.length) return;
+  const prima = deAnuntat[0];
+  await cfgSet(env, "alerta", {
+    ts: Date.now(),
+    titlu: deAnuntat.length > 1 ? `${prima.titlu} și încă ${deAnuntat.length - 1}` : prima.titlu,
+    text: `${prima.valoare}. ${prima.sfat}`.trim(),
+  });
+  await trimitePush(env);
+}
+
 const ANTETE_PAGINA = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
@@ -588,8 +851,57 @@ const ANTETE_PAGINA = {
   "X-Robots-Tag": "noindex, nofollow",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
+
+const MANIFEST = JSON.stringify({
+  name: "Casa Aron Gabor", short_name: "Casa", description: "Pompa de căldură și temperaturile din casă",
+  lang: "ro", start_url: ".", scope: ".", display: "standalone", orientation: "portrait",
+  background_color: "#14171c", theme_color: "#14171c",
+  icons: [
+    { src: "icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
+});
+
+const SERVICE_WORKER = `const CACHE = "casa-v1";
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", (e) => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== "GET" || u.origin !== location.origin || u.pathname.includes("/api/")) return;
+  if (r.mode === "navigate") {
+    e.respondWith(fetch(r).then((x) => { if (x.ok) { const c = x.clone(); caches.open(CACHE).then((k) => k.put(r, c)); } return x; }).catch(() => caches.match(r).then((x) => x || Response.error())));
+  } else if (/\\.(jpg|png)$/.test(u.pathname)) {
+    e.respondWith(caches.match(r).then((x) => x || fetch(r).then((y) => { if (y.ok) { const c = y.clone(); caches.open(CACHE).then((k) => k.put(r, c)); } return y; })));
+  }
+});
+self.addEventListener("push", (e) => {
+  e.waitUntil(fetch("api/alerta", { credentials: "include", cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((a) =>
+    self.registration.showNotification(a.titlu || "Casa Aron Gabor", { body: a.text || "Deschide aplicația pentru detalii.", icon: "icon-192.png", badge: "icon-192.png", tag: "casa", renotify: true })));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
+    for (const c of l) if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
+    return self.clients.openWindow(self.registration.scope + "#verificari");
+  }));
+});
+`;
+
+// Fișierele aplicației instalabile: manifest, service worker, pictograme. Nu conțin date.
+function fisierStatic(nume) {
+  if (nume === "manifest.webmanifest") return new Response(MANIFEST, { headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" } });
+  if (nume === "sw.js") return new Response(SERVICE_WORKER, { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
+  if (/^icon-(180|192|512)\.png$/.test(nume) && IMAGINI[nume]) {
+    const bin = atob(IMAGINI[nume]);
+    const oct = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+    return new Response(oct, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=604800" } });
+  }
+  return null;
+}
 
 // sub = segmentele de cale de după prefix: ["panou"] sau ["api", "<acțiune>"]
 async function rutePanou(request, env, sub, sesiune) {
@@ -597,9 +909,13 @@ async function rutePanou(request, env, sub, sesiune) {
   if (sub[0] === "panou" && sub.length === 1 && request.method === "GET") {
     return new Response(PANOU, { status: 200, headers: ANTETE_PAGINA });
   }
+  if (sub.length === 1 && request.method === "GET") {
+    const st = fisierStatic(sub[0]);
+    if (st) return st;
+  }
   if (sub[0] === "img" && sub.length === 2 && request.method === "GET") {
     const b64 = IMAGINI[sub[1]];
-    if (!b64) return null;
+    if (!b64 || !sub[1].endsWith(".jpg")) return null;
     const bin = atob(b64);
     const oct = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
@@ -613,6 +929,11 @@ async function rutePanou(request, env, sub, sesiune) {
       const ids = (url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
       return json(await istoricJson(env, ids, url.searchParams.get("ore")));
     }
+    if (["push-cheie", "alerta", "abonare", "dezabonare", "push-test"].includes(parti[3])) {
+      const r = await rutePush(request, env, parti[3]);
+      if (r) return r;
+    }
+    if (parti[3] === "verificari" && request.method === "GET") return json(await verificariJson(env));
     if (parti[3] === "functionare" && request.method === "GET") return json(await functionareJson(env, url.searchParams.get("ore")));
     if (parti[3] === "energie" && request.method === "GET") return json(await energieJson(env, url.searchParams.get("ore")));
     if (parti[3] === "seteaza" && request.method === "POST") {
@@ -726,6 +1047,10 @@ async function ruteParola(request, env, parti) {
     });
   }
 
+  if (parti.length === 1 && request.method === "GET") {
+    const st = fisierStatic(parti[0]);
+    if (st) return st;
+  }
   const ok = await sesiuneValida(request, env);
   if (cale === "") return ok ? rutePanou(request, env, ["panou"], true) : paginaIntrare("");
   if (parti[0] === "img") return ok ? rutePanou(request, env, parti, true) : new Response("Not found", { status: 404 });
@@ -878,7 +1203,10 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(
-      colecteaza(env).catch((e) => console.error("Colectare eșuată:", e && e.message))
+      colecteaza(env)
+        .catch((e) => console.error("Colectare eșuată:", e && e.message))
+        .then(() => verificaSiAnunta(env))
+        .catch((e) => console.error("Verificări eșuate:", e && e.message))
     );
   },
 };
