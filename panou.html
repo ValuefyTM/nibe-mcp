@@ -134,6 +134,7 @@ h2{font-family:var(--num);font-weight:700;font-size:19px;letter-spacing:.01em;ma
 .gol{color:var(--ink3);font-size:13px;padding:18px 4px}
 
 .subsol{margin-top:28px;color:var(--ink3);font-size:12.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.subsol a{color:var(--ink2)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translate(-50%,20px);background:var(--ink);color:var(--wall);
   padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s,transform .2s;max-width:88vw;z-index:10;pointer-events:none}
 .toast.vizibil{opacity:1;transform:translate(-50%,0)}
@@ -381,6 +382,7 @@ h2{font-family:var(--num);font-weight:700;font-size:19px;letter-spacing:.01em;ma
   function cere(cale, opt) {
     return fetch(cale, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && location.pathname === "/") { location.reload(); }
         if (!r.ok || j.ok === false) throw new Error(j.eroare || ("Serverul a răspuns " + r.status));
         return j;
       });
@@ -747,7 +749,7 @@ h2{font-family:var(--num);font-weight:700;font-size:19px;letter-spacing:.01em;ma
     deseneazaScena(); deseneazaZone(); deseneazaApa(); deseneazaPompa(); deseneazaAlarme();
     var d = S.dispozitiv || {};
     $("subsolStanga").textContent = (d.nume || "Pompa") + (d.conexiune ? ", " + (d.conexiune === "Connected" ? "conectată" : d.conexiune) : "") + (v("61561") != null ? ", Wi-Fi " + nr(v("61561"), 0) + "%" : "");
-    $("subsolDreapta").textContent = "Actualizat la " + ora(S.actualizat);
+    $("subsolDreapta").innerHTML = "Actualizat la " + ora(S.actualizat) + (S.sesiune ? ', <a href="/iesire">ieși din cont</a>' : "");
   }
   function incarca() {
     return cere("api/stare").then(function (j) { S = j; deseneaza(); }).catch(function (e) {

@@ -64,6 +64,14 @@ Schema camerei tehnice cu temperaturi live, temperaturile dorite pe zone, apă c
 
 Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`: temperaturile de referință, cantitatea de apă caldă, „mai multă apă caldă”, modul plecat și controlul inteligent. Pagina se editează în `panou.html`; `panou.js` este generat automat la deploy cu `node build.mjs`.
 
+### Link scurt, cu parolă
+
+1. La worker: Settings → Domains & Routes → Add → Custom domain, de exemplu `pompa.domeniul-tau.ro` (domeniul trebuie să fie în contul Cloudflare).
+2. Settings → Variables and Secrets → Add, Type **Secret**, nume `PANOU_PAROLA`, minimum 10 caractere.
+3. Deschizi `https://pompa.domeniul-tau.ro`, introduci parola o dată; dispozitivul rămâne autentificat un an.
+
+Schimbarea parolei deconectează toate dispozitivele. După 5 parole greșite, adresa IP respectivă este blocată 10 minute. Adresa lungă cu `MCP_SECRET` rămâne valabilă și este cea folosită de conectorul din Claude.
+
 ## 6. Modificarea setărilor (opțional)
 
 `ALLOW_WRITE` este acum `true` în `wrangler.toml`. Cu el activ merg comenzile din panou și apare unealta MCP `seteaza_parametru`. Pune `false` și fă push ca să revii la doar citire. myUplink poate cere abonament Premium Manage pentru scriere; dacă valoarea nu se schimbă, acesta e motivul probabil.

@@ -12,6 +12,8 @@
  *   MYUPLINK_LANG           (text)    opțional, implicit "en-US"
  *   DEVICE_ID               (text)    opțional; implicit primul dispozitiv din cont
  *   RETENTIE_ZILE           (text)    opțional, implicit 730
+ *   PANOU_PAROLA            (secret)  opțional, minimum 10 caractere; activează
+ *                                     intrarea cu parolă la adresa de bază (/)
  *
  * Legături (Bindings):
  *   DB  -> bază de date D1 (opțional, pentru istoric)
@@ -24,7 +26,7 @@
 
 import PANOU from "./panou.js";
 
-const VERSIUNE = "1.1.0";
+const VERSIUNE = "1.2.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -530,14 +532,16 @@ const ANTETE_PAGINA = {
     "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
-async function rutePanou(request, env, parti) {
+// sub = segmentele de cale de după prefix: ["panou"] sau ["api", "<acțiune>"]
+async function rutePanou(request, env, sub, sesiune) {
   const url = new URL(request.url);
-  if (parti[2] === "panou" && parti.length === 3 && request.method === "GET") {
+  if (sub[0] === "panou" && sub.length === 1 && request.method === "GET") {
     return new Response(PANOU, { status: 200, headers: ANTETE_PAGINA });
   }
-  if (parti[2] !== "api" || parti.length !== 4) return null;
+  if (sub[0] !== "api" || sub.length !== 2) return null;
+  const parti = [null, null, "api", sub[1]];
   try {
-    if (parti[3] === "stare" && request.method === "GET") return json(await stare(env));
+    if (parti[3] === "stare" && request.method === "GET") return json({ ...(await stare(env)), sesiune: !!sesiune });
     if (parti[3] === "istoric" && request.method === "GET") {
       const ids = (url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
       return json(await istoricJson(env, ids, url.searchParams.get("ore")));
@@ -553,6 +557,117 @@ async function rutePanou(request, env, parti) {
     }
   } catch (e) {
     return json({ ok: false, eroare: e && e.message ? e.message : "Eroare internă" }, 502);
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Intrare cu parolă (adresa de bază, fără secret în link)
+// ---------------------------------------------------------------------------
+
+const COOKIE = "nibe_s";
+const AN = 365 * 86400;
+const incercari = new Map(); // ip -> { n, pana }
+
+function parolaActiva(env) {
+  return typeof env.PANOU_PAROLA === "string" && env.PANOU_PAROLA.length >= 10;
+}
+
+async function semneaza(env, text) {
+  const enc = new TextEncoder();
+  const cheie = await crypto.subtle.importKey("raw", enc.encode("panou|" + env.PANOU_PAROLA + "|" + (env.MCP_SECRET || "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", cheie, enc.encode(text));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function sesiuneValida(request, env) {
+  const antet = request.headers.get("Cookie") || "";
+  const m = antet.match(new RegExp("(?:^|;\\s*)" + COOKIE + "=(\\d+)\\.([0-9a-f]{64})"));
+  if (!m) return false;
+  if (Number(m[1]) < Date.now() / 1000) return false;
+  return egalSigur(m[2], await semneaza(env, m[1]));
+}
+
+function paginaIntrare(mesaj, status) {
+  const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#22252a"><meta name="robots" content="noindex,nofollow">
+<title>Centrala termică</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#22252a;color:#f1eee7;
+font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:16px;padding:24px;box-sizing:border-box}
+form{width:100%;max-width:340px}
+h1{font-family:"DIN Alternate","Bahnschrift","Roboto Condensed",system-ui,sans-serif;font-size:28px;margin:0 0 6px}
+p{margin:0 0 20px;color:#b9bcc1}
+label{display:block;font-size:14px;color:#b9bcc1;margin-bottom:6px}
+input{width:100%;box-sizing:border-box;height:50px;border-radius:12px;border:1px solid #474d57;background:#2b2f35;color:#f1eee7;font-size:17px;padding:0 14px}
+button{width:100%;height:50px;margin-top:14px;border:0;border-radius:12px;background:#d6a54a;color:#1f1a10;font-size:17px;font-weight:600;cursor:pointer}
+input:focus-visible,button:focus-visible{outline:2px solid #d6a54a;outline-offset:2px}
+.er{color:#f0a394;margin:12px 0 0;font-size:14px}
+</style></head><body>
+<form method="post" action="/intra">
+<h1>Centrala termică</h1>
+<p>Introdu parola o singură dată. Dispozitivul rămâne autentificat un an.</p>
+<label for="p">Parolă</label>
+<input id="p" name="parola" type="password" autocomplete="current-password" required autofocus>
+<button type="submit">Intră</button>
+${mesaj ? '<p class="er" role="alert">' + mesaj + "</p>" : ""}
+</form></body></html>`;
+  return new Response(html, {
+    status: status || 200,
+    headers: { ...ANTETE_PAGINA, "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" },
+  });
+}
+
+async function ruteParola(request, env, parti) {
+  const url = new URL(request.url);
+  const cale = parti.join("/");
+
+  if (cale === "intra" && request.method === "POST") {
+    const ip = request.headers.get("CF-Connecting-IP") || "necunoscut";
+    const acum = Date.now();
+    const st = incercari.get(ip);
+    if (st && st.pana > acum && st.n >= 5) {
+      return paginaIntrare("Prea multe încercări greșite. Încearcă din nou peste 10 minute.", 429);
+    }
+    let parola = "";
+    try {
+      parola = String((await request.formData()).get("parola") || "");
+    } catch {
+      parola = "";
+    }
+    if (!egalSigur(parola, env.PANOU_PAROLA)) {
+      incercari.set(ip, { n: st && st.pana > acum ? st.n + 1 : 1, pana: acum + 10 * 60_000 });
+      if (incercari.size > 500) incercari.clear();
+      await new Promise((r) => setTimeout(r, 700));
+      return paginaIntrare("Parola nu este corectă.", 401);
+    }
+    incercari.delete(ip);
+    const exp = Math.floor(acum / 1000) + AN;
+    const token = exp + "." + (await semneaza(env, String(exp)));
+    return new Response(null, {
+      status: 303,
+      headers: { Location: "/", "Set-Cookie": `${COOKIE}=${token}; Max-Age=${AN}; Path=/; HttpOnly; Secure; SameSite=Lax`, "Cache-Control": "no-store" },
+    });
+  }
+
+  if (cale === "iesire") {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: "/", "Set-Cookie": `${COOKIE}=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax`, "Cache-Control": "no-store" },
+    });
+  }
+
+  const ok = await sesiuneValida(request, env);
+  if (cale === "") return ok ? rutePanou(request, env, ["panou"], true) : paginaIntrare("");
+  if (parti[0] === "api") {
+    if (!ok) return json({ ok: false, eroare: "Sesiunea a expirat. Reîncarcă pagina și introdu parola." }, 401);
+    // cererile care modifică ceva trebuie să vină chiar din pagina noastră
+    if (request.method !== "GET") {
+      const origine = request.headers.get("Origin");
+      if (origine && origine !== url.origin) return json({ ok: false, eroare: "Cerere respinsă." }, 403);
+    }
+    return rutePanou(request, env, parti, true);
   }
   return null;
 }
@@ -627,6 +742,10 @@ export default {
     const url = new URL(request.url);
     const parti = url.pathname.split("/").filter(Boolean); // ["mcp", "<secret>", ...]
 
+    if (parti[0] !== "mcp" && parolaActiva(env)) {
+      const r = await ruteParola(request, env, parti);
+      return r || new Response("Not found", { status: 404 });
+    }
     if (parti.length === 0) return new Response("nibe-myuplink MCP " + VERSIUNE, { status: 200 });
     if (parti[0] !== "mcp" || !env.MCP_SECRET || env.MCP_SECRET.length < 16 || !egalSigur(parti[1], env.MCP_SECRET)) {
       return new Response("Not found", { status: 404 });
@@ -654,7 +773,7 @@ export default {
     }
 
     if (parti.length > 2) {
-      const r = await rutePanou(request, env, parti);
+      const r = await rutePanou(request, env, parti.slice(2), false);
       return r || new Response("Not found", { status: 404 });
     }
 
