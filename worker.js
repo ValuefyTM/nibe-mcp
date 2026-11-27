@@ -26,7 +26,7 @@
 
 import PANOU from "./panou.js";
 
-const VERSIUNE = "1.2.0";
+const VERSIUNE = "1.3.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -503,6 +503,33 @@ async function istoricJson(env, ids, ore) {
   return { pas, deLa, serii };
 }
 
+// Energie pe ore, din valorile „în ultima oră” ale pompei. Pompa le actualizează imediat
+// după fiecare oră fixă, deci o citire făcută în ora H (minutele 10–55) descrie ora H-1.
+const E_CONSUM = ["25158", "25159", "25161", "25162", "25163"];
+const E_PRODUS = ["25154", "25155", "25157"];
+
+async function energieJson(env, ore) {
+  if (!env.DB) return { ore: [] };
+  await asiguraSchema(env.DB);
+  const dev = await dispozitivImplicit(env);
+  ore = Math.max(1, Math.min(Number(ore) || 24, 24 * 62));
+  const deLa = Math.floor(Date.now() / 1000) - Math.round(ore * 3600);
+  const ids = E_CONSUM.concat(E_PRODUS);
+  const semne = ids.map((_, i) => "?" + (i + 3)).join(",");
+  const r = await env.DB.prepare(
+    `SELECT CAST(ts / 3600 AS INTEGER) * 3600 AS h, parameter_id AS id, MAX(value) AS v FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN (${semne}) AND (ts % 3600) BETWEEN 600 AND 3300 GROUP BY 1, 2 ORDER BY 1`
+  ).bind(dev, deLa, ...ids).all();
+  const pe = new Map();
+  for (const x of r.results) {
+    const h = Number(x.h) - 3600;
+    if (!pe.has(h)) pe.set(h, [h, 0, 0]);
+    const rand = pe.get(h);
+    if (E_CONSUM.includes(String(x.id))) rand[1] += Number(x.v) || 0;
+    else rand[2] += Number(x.v) || 0;
+  }
+  return { ore: Array.from(pe.values()).map((a) => [a[0], rotund(a[1]), rotund(a[2])]) };
+}
+
 async function seteazaDinPanou(env, id, valoare) {
   if (env.ALLOW_WRITE !== "true") throw new Error("Modificarea setărilor este oprită pe server.");
   id = String(id);
@@ -546,6 +573,7 @@ async function rutePanou(request, env, sub, sesiune) {
       const ids = (url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
       return json(await istoricJson(env, ids, url.searchParams.get("ore")));
     }
+    if (parti[3] === "energie" && request.method === "GET") return json(await energieJson(env, url.searchParams.get("ore")));
     if (parti[3] === "seteaza" && request.method === "POST") {
       let corp;
       try {
@@ -592,12 +620,12 @@ function paginaIntrare(mesaj, status) {
   const html = `<!doctype html><html lang="ro"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#22252a"><meta name="robots" content="noindex,nofollow">
-<title>Centrala termică</title>
+<title>Pompa de căldură</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#22252a;color:#f1eee7;
 font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:16px;padding:24px;box-sizing:border-box}
 form{width:100%;max-width:340px}
-h1{font-family:"DIN Alternate","Bahnschrift","Roboto Condensed",system-ui,sans-serif;font-size:28px;margin:0 0 6px}
+h1{font-family:"DIN Alternate","Bahnschrift","Roboto Condensed",system-ui,sans-serif;font-size:28px;margin:0 0 20px}
 p{margin:0 0 20px;color:#b9bcc1}
 label{display:block;font-size:14px;color:#b9bcc1;margin-bottom:6px}
 input{width:100%;box-sizing:border-box;height:50px;border-radius:12px;border:1px solid #474d57;background:#2b2f35;color:#f1eee7;font-size:17px;padding:0 14px}
@@ -606,8 +634,7 @@ input:focus-visible,button:focus-visible{outline:2px solid #d6a54a;outline-offse
 .er{color:#f0a394;margin:12px 0 0;font-size:14px}
 </style></head><body>
 <form method="post" action="/intra">
-<h1>Centrala termică</h1>
-<p>Introdu parola o singură dată. Dispozitivul rămâne autentificat un an.</p>
+<h1>Pompa de căldură</h1>
 <label for="p">Parolă</label>
 <input id="p" name="parola" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Intră</button>
