@@ -64,6 +64,12 @@ svg.i.plin{stroke:none}
 .et .port{color:var(--or);font-weight:700;font-size:2.9cqw}
 .cip{position:absolute;background:var(--et);border:1px solid var(--line2);border-radius:2.5cqw;padding:.5cqw 1.9cqw;font-size:2.9cqw;font-weight:700;white-space:nowrap}
 .cip span{color:var(--ink2);font-weight:400}
+#erouExt .doarZi{display:none}
+#erouExt.zi .doarZi{display:block}
+#erouExt.zi .doarNoapte{display:none}
+#erouExt.zi .eA{left:4%!important;top:13%!important}
+#erouExt.zi .eE{left:50%!important;top:24%!important}
+#erouExt.zi .eP{left:52%!important;top:60%!important}
 .rot{transform-box:fill-box;transform-origin:center}
 .merge .rot{animation:rot .7s linear infinite}
 .unda{transform-box:fill-box;transform-origin:center;opacity:0}
@@ -300,8 +306,19 @@ a{color:var(--ink)}
 
     <div id="p-ext" class="col" role="tabpanel" aria-labelledby="tabExt">
       <div class="erou" id="erouExt">
-        <img src="img/casa.jpg" width="858" height="738" alt="Casa seara, cu ferestrele luminate și unitatea exterioară a pompei de căldură">
-        <svg class="peste" viewBox="0 0 366 315" aria-hidden="true">
+        <img id="imgCasa" src="img/casa.jpg" width="858" height="738" alt="Casa, cu unitatea exterioară a pompei de căldură">
+        <svg class="peste doarZi" viewBox="0 0 366 315" aria-hidden="true">
+          <circle class="unda" cx="168.5" cy="234.5" r="9" fill="none" stroke="#ffffff" stroke-width="1"/>
+          <circle class="unda u2" cx="171" cy="267" r="9" fill="none" stroke="#ffffff" stroke-width="1"/>
+          <circle cx="168.5" cy="234.5" r="8.4" fill="#2a2d33"/>
+          <g class="rot"><path d="M168.5 234.5c-1.6-5.6 3-8.6 5.2-5.8.9 2.7-1.7 4.8-5.2 5.8M168.5 234.5c5.6-1.4 8.6 3.2 5.8 5.4-2.7.9-4.8-1.9-5.8-5.4M168.5 234.5c-4 4.2-8.8 1.8-7.8-1.6 1.9-2.1 5-.7 7.8 1.6" fill="#e6e9ec"/><circle cx="168.5" cy="234.5" r="8.4" fill="none"/></g>
+          <circle cx="168.5" cy="234.5" r="1.6" fill="#ffffff"/>
+          <circle cx="171" cy="267" r="8.4" fill="#2a2d33"/>
+          <g class="rot"><path d="M171 267c-1.6-5.6 3-8.6 5.2-5.8.9 2.7-1.7 4.8-5.2 5.8M171 267c5.6-1.4 8.6 3.2 5.8 5.4-2.7.9-4.8-1.9-5.8-5.4M171 267c-4 4.2-8.8 1.8-7.8-1.6 1.9-2.1 5-.7 7.8 1.6" fill="#e6e9ec"/><circle cx="171" cy="267" r="8.4" fill="none"/></g>
+          <circle cx="171" cy="267" r="1.6" fill="#ffffff"/>
+          <g class="bruma"><rect x="155" y="223" width="29" height="56" rx="3" fill="#cfe6ff" opacity=".6"/><path d="M169.5 241v20M160.800 246l17.400 10M160.800 256l17.400-10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>
+        </svg>
+        <svg class="peste doarNoapte" viewBox="0 0 366 315" aria-hidden="true">
           <circle class="unda" cx="181" cy="237" r="9" fill="none" stroke="#cfe6ff" stroke-width="1"/>
           <circle class="unda u2" cx="181.5" cy="262.5" r="9" fill="none" stroke="#cfe6ff" stroke-width="1"/>
           <circle cx="181" cy="237" r="8.6" fill="#22252b"/>
@@ -310,14 +327,14 @@ a{color:var(--ink)}
           <circle cx="181.5" cy="262.5" r="8.6" fill="#22252b"/>
           <g class="rot"><path d="M181.5 262.5c-1.6-5.6 3-8.6 5.2-5.8.9 2.7-1.7 4.8-5.200 5.800M181.5 262.5c5.6-1.4 8.6 3.2 5.8 5.4-2.7.9-4.8-1.9-5.800-5.400M181.5 262.5c-4 4.2-8.8 1.8-7.8-1.6 1.9-2.1 5-.7 7.800 1.600" fill="#d7dbe0"/><circle cx="181.5" cy="262.5" r="8.6" fill="none"/></g>
           <circle cx="181.5" cy="262.5" r="1.6" fill="#f4f4f5"/><circle cx="181.5" cy="262.5" r="8.6" fill="none" stroke="#9aa0a8" stroke-width=".8"/>
-          <g class="bruma" id="bruma"><rect x="168" y="224" width="27" height="52" rx="3" fill="#cfe6ff" opacity=".55"/><path d="M181 240v20M172.3 245l17.4 10M172.3 255l17.4-10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>
+          <g class="bruma"><rect x="168" y="224" width="27" height="52" rx="3" fill="#cfe6ff" opacity=".55"/><path d="M181 240v20M172.3 245l17.4 10M172.3 255l17.4-10" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>
         </svg>
-        <div class="et" style="left:72.1%;top:2.2%;width:26.2%;height:15.2%;flex-direction:row;align-items:center;justify-content:flex-start;gap:2cqw">
+        <div class="et eA" style="left:72.1%;top:2.2%;width:26.2%;height:15.2%;flex-direction:row;align-items:center;justify-content:flex-start;gap:2cqw">
           <svg class="i" style="width:6.5cqw;height:6.5cqw" aria-hidden="true"><use href="#i-nor"/></svg>
           <div><div class="mare" id="eAfara">–</div><div class="mic">afară</div></div>
         </div>
-        <div class="et" style="left:52.2%;top:39%;width:19.4%;height:13.8%"><div class="rand mic"><span>Etaj</span><svg class="i" style="width:3.6cqw;height:3.6cqw;color:var(--or)" aria-hidden="true"><use href="#i-cald"/></svg></div><div class="mare" id="eEtaj">–</div></div>
-        <div class="et" style="left:57.7%;top:64.1%;width:20%;height:13.8%"><div class="rand mic"><span>Parter</span><svg class="i" style="width:3.6cqw;height:3.6cqw;color:var(--or)" aria-hidden="true"><use href="#i-cald"/></svg></div><div class="mare" id="eParter">–</div></div>
+        <div class="et eE" style="left:52.2%;top:39%;width:19.4%;height:13.8%"><div class="rand mic"><span>Etaj</span><svg class="i" style="width:3.6cqw;height:3.6cqw;color:var(--or)" aria-hidden="true"><use href="#i-cald"/></svg></div><div class="mare" id="eEtaj">–</div></div>
+        <div class="et eP" style="left:57.7%;top:64.1%;width:20%;height:13.8%"><div class="rand mic"><span>Parter</span><svg class="i" style="width:3.6cqw;height:3.6cqw;color:var(--or)" aria-hidden="true"><use href="#i-cald"/></svg></div><div class="mare" id="eParter">–</div></div>
         <div class="et" style="left:8.2%;top:73.3%;width:29.8%;height:19%"><div class="mic">Unitate exterioară</div><div class="mare" id="eHz">–</div><div class="mic" style="color:var(--ink3)" id="eKw">–</div></div>
       </div>
 
@@ -541,11 +558,28 @@ a{color:var(--ink)}
     $("alarme").innerHTML = al.map(function (a) { return '<div class="alarma" role="alert"><b>Alarmă ' + escapa(a.nr) + ": " + escapa(a.titlu) + "</b><span>" + escapa(a.text) + "</span></div>"; }).join("");
   }
 
+  // Zi sau noapte la Dumbrăvița, după poziția soarelui (ziua începe și se termină cu soarele puțin sub orizont)
+  function eZi() {
+    var LAT = 45.80, LON = 21.24, d = new Date(), rad = Math.PI / 180;
+    var n = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
+    var decl = -23.44 * Math.cos(2 * Math.PI / 365 * (n + 10));
+    var B = 2 * Math.PI * (n - 81) / 364, ecT = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    var oraSolara = d.getUTCHours() + d.getUTCMinutes() / 60 + LON / 15 + ecT / 60;
+    var H = 15 * (oraSolara - 12);
+    var alt = Math.asin(Math.sin(LAT * rad) * Math.sin(decl * rad) + Math.cos(LAT * rad) * Math.cos(decl * rad) * Math.cos(H * rad)) / rad;
+    return alt > -3;
+  }
+
   var ZONE = [{ nume: "Parter", camera: "48352", ref: "45002", siSi: "45001" }, { nume: "Etaj", camera: "48353", ref: "45003" }];
 
   function deseneazaExterior(st) {
     $("erouExt").classList.toggle("merge", st.merge && !st.degivrare);
-    $("bruma").classList.toggle("activ", st.degivrare);
+    document.querySelectorAll("#erouExt .bruma").forEach(function (b) { b.classList.toggle("activ", st.degivrare); });
+    var zi = eZi(), erou = $("erouExt");
+    if (erou.classList.contains("zi") !== zi) {
+      erou.classList.toggle("zi", zi);
+      $("imgCasa").src = zi ? "img/casa-zi.jpg" : "img/casa.jpg";
+    }
     puneH("eAfara", v("4") == null ? "–" : nr(v("4")) + " <small>°C</small>");
     puneH("eEtaj", v("48353") == null ? "–" : nr(v("48353")) + " <small>°C</small>");
     puneH("eParter", v("48352") == null ? "–" : nr(v("48352")) + " <small>°C</small>");
