@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.4.1";
+const VERSIUNE = "2.5.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -445,6 +445,25 @@ function limite(p) {
   };
 }
 
+// Zăpadă la Dumbrăvița (Open-Meteo, fără cheie): ninge acum sau e strat de zăpadă. Se verifică cel mult o dată la 15 minute.
+let vremeCache = null;
+async function eIarna() {
+  const acum = Date.now();
+  if (vremeCache && vremeCache.expira > acum) return vremeCache.iarna;
+  let iarna = vremeCache ? vremeCache.iarna : false;
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.80&longitude=21.24&current=snowfall,snow_depth,weather_code", { signal: AbortSignal.timeout(3000) });
+    if (r.ok) {
+      const c = (await r.json()).current || {};
+      iarna = [71, 73, 75, 77, 85, 86].includes(Number(c.weather_code)) || Number(c.snowfall) > 0 || Number(c.snow_depth) >= 0.01;
+    }
+  } catch (e) {
+    // fără date meteo rămâne ultima stare cunoscută
+  }
+  vremeCache = { iarna, expira: acum + 15 * 60_000 };
+  return iarna;
+}
+
 async function stare(env) {
   const acum = Date.now();
   if (stareCache && stareCache.expira > acum) return stareCache.date;
@@ -479,7 +498,7 @@ async function stare(env) {
       // alarmele sunt opționale pentru panou
     }
   }
-  const date = { ts: acum, actualizat: ultima || acum, versiune: VERSIUNE, scriere: env.ALLOW_WRITE === "true", istoric: !!env.DB, dispozitiv, p, edit, alarme };
+  const date = { ts: acum, actualizat: ultima || acum, iarna: await eIarna(), versiune: VERSIUNE, scriere: env.ALLOW_WRITE === "true", istoric: !!env.DB, dispozitiv, p, edit, alarme };
   stareCache = { date, expira: acum + 15_000 };
   return date;
 }
@@ -865,7 +884,7 @@ const MANIFEST = JSON.stringify({
   ],
 });
 
-const SERVICE_WORKER = `const CACHE = "casa-v3";
+const SERVICE_WORKER = `const CACHE = "casa-v4";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
