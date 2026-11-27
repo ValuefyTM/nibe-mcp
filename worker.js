@@ -25,8 +25,9 @@
  */
 
 import PANOU from "./panou.js";
+import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "1.3.0";
+const VERSIUNE = "2.0.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -507,6 +508,7 @@ async function istoricJson(env, ids, ore) {
 // după fiecare oră fixă, deci o citire făcută în ora H (minutele 10–55) descrie ora H-1.
 const E_CONSUM = ["25158", "25159", "25161", "25162", "25163"];
 const E_PRODUS = ["25154", "25155", "25157"];
+const E_REZISTENTA = ["25162", "25163"];
 
 async function energieJson(env, ore) {
   if (!env.DB) return { ore: [] };
@@ -522,12 +524,42 @@ async function energieJson(env, ore) {
   const pe = new Map();
   for (const x of r.results) {
     const h = Number(x.h) - 3600;
-    if (!pe.has(h)) pe.set(h, [h, 0, 0]);
+    if (!pe.has(h)) pe.set(h, [h, 0, 0, 0]);
     const rand = pe.get(h);
+    if (E_REZISTENTA.includes(String(x.id))) rand[3] += Number(x.v) || 0;
     if (E_CONSUM.includes(String(x.id))) rand[1] += Number(x.v) || 0;
     else rand[2] += Number(x.v) || 0;
   }
-  return { ore: Array.from(pe.values()).map((a) => [a[0], rotund(a[1]), rotund(a[2])]) };
+  return { ore: Array.from(pe.values()).map((a) => [a[0], rotund(a[1]), rotund(a[2]), rotund(a[3])]) };
+}
+
+// Cum a lucrat compresorul: din citirile la 15 minute, fiecare citire este încadrată
+// la încălzire, apă caldă, degivrare sau oprit. Pornirile vin din contorul pompei.
+async function functionareJson(env, ore) {
+  const gol = { citiri: 0, incalzire: 0, apa: 0, degivrare: 0, oprit: 0, porniri: null };
+  if (!env.DB) return gol;
+  await asiguraSchema(env.DB);
+  const dev = await dispozitivImplicit(env);
+  ore = Math.max(1, Math.min(Number(ore) || 24, 24 * 62));
+  const deLa = Math.floor(Date.now() / 1000) - Math.round(ore * 3600);
+  const r = await env.DB.prepare(
+    `SELECT COUNT(*) AS n,
+       SUM(CASE WHEN def > 0 THEN 1 ELSE 0 END) AS deg,
+       SUM(CASE WHEN def = 0 AND hz > 0 AND apa <> 0 THEN 1 ELSE 0 END) AS apa,
+       SUM(CASE WHEN def = 0 AND hz > 0 AND apa = 0 THEN 1 ELSE 0 END) AS inc,
+       MIN(porn) AS p0, MAX(porn) AS p1
+     FROM (SELECT ts,
+         MAX(CASE WHEN parameter_id = '3096' THEN value END) AS hz,
+         COALESCE(MAX(CASE WHEN parameter_id = '2002' THEN value END), 0) AS apa,
+         COALESCE(MAX(CASE WHEN parameter_id = '3098' THEN value END), 0) AS def,
+         MAX(CASE WHEN parameter_id = '2505' THEN value END) AS porn
+       FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN ('3096', '2002', '3098', '2505') GROUP BY ts)
+     WHERE hz IS NOT NULL`
+  ).bind(dev, deLa).first();
+  if (!r || !r.n) return gol;
+  const n = Number(r.n), inc = Number(r.inc) || 0, apa = Number(r.apa) || 0, deg = Number(r.deg) || 0;
+  return { citiri: n, incalzire: inc, apa, degivrare: deg, oprit: Math.max(0, n - inc - apa - deg),
+    porniri: r.p0 != null && r.p1 != null ? Math.round(Number(r.p1) - Number(r.p0)) : null };
 }
 
 async function seteazaDinPanou(env, id, valoare) {
@@ -556,7 +588,7 @@ const ANTETE_PAGINA = {
   "X-Robots-Tag": "noindex, nofollow",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 // sub = segmentele de cale de după prefix: ["panou"] sau ["api", "<acțiune>"]
@@ -564,6 +596,14 @@ async function rutePanou(request, env, sub, sesiune) {
   const url = new URL(request.url);
   if (sub[0] === "panou" && sub.length === 1 && request.method === "GET") {
     return new Response(PANOU, { status: 200, headers: ANTETE_PAGINA });
+  }
+  if (sub[0] === "img" && sub.length === 2 && request.method === "GET") {
+    const b64 = IMAGINI[sub[1]];
+    if (!b64) return null;
+    const bin = atob(b64);
+    const oct = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+    return new Response(oct, { status: 200, headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff" } });
   }
   if (sub[0] !== "api" || sub.length !== 2) return null;
   const parti = [null, null, "api", sub[1]];
@@ -573,6 +613,7 @@ async function rutePanou(request, env, sub, sesiune) {
       const ids = (url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
       return json(await istoricJson(env, ids, url.searchParams.get("ore")));
     }
+    if (parti[3] === "functionare" && request.method === "GET") return json(await functionareJson(env, url.searchParams.get("ore")));
     if (parti[3] === "energie" && request.method === "GET") return json(await energieJson(env, url.searchParams.get("ore")));
     if (parti[3] === "seteaza" && request.method === "POST") {
       let corp;
@@ -687,6 +728,7 @@ async function ruteParola(request, env, parti) {
 
   const ok = await sesiuneValida(request, env);
   if (cale === "") return ok ? rutePanou(request, env, ["panou"], true) : paginaIntrare("");
+  if (parti[0] === "img") return ok ? rutePanou(request, env, parti, true) : new Response("Not found", { status: 404 });
   if (parti[0] === "api") {
     if (!ok) return json({ ok: false, eroare: "Sesiunea a expirat. Reîncarcă pagina și introdu parola." }, 401);
     // cererile care modifică ceva trebuie să vină chiar din pagina noastră

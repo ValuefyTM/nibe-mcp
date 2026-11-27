@@ -60,9 +60,15 @@ Trebuie să vezi `"myuplink":"ok"` și numele pompei. Dacă apare `eroare`, mesa
 https://nibe-mcp.<contul-tau>.workers.dev/mcp/<MCP_SECRET>/panou
 ```
 
-Schema camerei tehnice cu temperaturi live, temperaturile dorite pe zone, apă caldă, date despre compresor și grafice din istoric. Pe telefon o poți adăuga pe ecranul principal (Partajare → Adaugă pe ecranul principal).
+Trei secțiuni, în bara de jos:
 
-Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`: temperaturile de referință, cantitatea de apă caldă, „mai multă apă caldă”, modul plecat și controlul inteligent. Pagina se editează în `panou.html`; `panou.js` este generat automat la deploy cu `node build.mjs`.
+- **Sistem**, cu două taburi: „Exterior (Casă)” (imaginea casei, temperaturile pe niveluri, unitatea exterioară, temperaturile dorite, acțiuni rapide) și „Cameră tehnică” (imaginea instalației cu valori pe conducte, turul cerut de regulator, starea echipamentelor, cantitatea de apă caldă).
+- **Statistici**, pe 24 h, 7 zile sau 30 de zile: consum, căldură produsă, randament, porniri, consum pe ore sau zile, cum a lucrat compresorul și grafice de evoluție.
+- **Setări**: prețul pe kWh (păstrat pe dispozitiv) și date despre pompă.
+
+Pe telefon o poți adăuga pe ecranul principal (Partajare → Adaugă pe ecranul principal).
+
+Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`. Temperatura dorită la parter se trimite și coloanei principale, fiindcă senzorii lor stau în aceeași cutie. Pagina se editează în `panou.html`, imaginile stau în `img/`; `panou.js` și `imagini.js` sunt generate la deploy cu `node build.mjs`.
 
 ### Link scurt, cu parolă
 
