@@ -195,33 +195,54 @@ a{color:var(--ink)}
 .toast.rau{background:var(--apa);color:#fff}
 
 /* ---------- ecrane late: tabletă culcată și desktop ---------- */
+.doarLat{display:none}
+.tanc{width:42px;height:84px;border-radius:12px;flex:none;flex-direction:column;justify-content:space-between;align-items:center;padding:7px 0;color:var(--or-ink);font-weight:800;font-size:12.5px;background:linear-gradient(#e8644a,#d6a54a)}
 @media (min-width: 960px){
-  body{padding:0 0 32px 104px}
-  main{max-width:1320px;padding:26px 32px 0;gap:18px}
-  .antet h1{font-size:26px}
-  .antet .sub{font-size:14px}
+  body{padding:0 0 36px}
+  main{max-width:1480px;padding:0 24px;gap:16px}
+  .antet{height:72px;padding:0}
+  .antet h1{font-size:22px}
+  .antet .sub{font-size:13px}
   .stare{font-size:14px}
-  .varsta{font-size:12.5px}
-  .bara{left:0;top:0;bottom:0;right:auto;width:104px;padding:20px 12px;background:var(--card);border-right:1px solid var(--line)}
-  .bara nav{flex-direction:column;max-width:none;margin:0;background:none;border:0;padding:0;gap:8px}
-  .bara button{flex:none;height:72px;width:100%}
-  .insigna{right:14px;top:8px}
+  .bara{position:fixed;top:14px;left:50%;right:auto;bottom:auto;transform:translateX(-50%);padding:0;background:none;width:auto}
+  .bara nav{max-width:none;margin:0;gap:4px;border-radius:16px;padding:3px}
+  .bara button{flex:none;flex-direction:row;height:40px;padding:0 16px;border-radius:13px;font-size:14.5px;gap:7px;border:0}
+  .bara button[aria-current="page"]{background:linear-gradient(#ffab38,#f58a0b);color:var(--or-ink);box-shadow:none}
+  .bara svg.i{width:18px;height:18px}
+  .insigna{position:static;margin-left:2px}
   .toast{bottom:28px}
+  .doarLat{display:block}
+  .tanc.doarLat{display:flex}
+  .doarMobil{display:none}
 
-  /* Sistem: exteriorul și camera tehnică alături, fără comutator */
-  #v-sistem:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
-  #v-sistem > .seg{display:none}
-  #v-sistem:not([hidden]) > #p-ext,#v-sistem:not([hidden]) > #p-int{display:flex!important}
-  .cifra .n{font-size:12px}.cifra .v{font-size:18px}
-  .c4 .cifra .n{font-size:11.5px}.c4 .cifra .v{font-size:17px}
-  .actiuni button,.actiuni div{height:88px;font-size:13px}
+  /* Sistem: o imagine mare în stânga, comenzile în dreapta */
+  #v-sistem:not([hidden]){display:grid;grid-template-columns:minmax(0,1.68fr) minmax(400px,1fr);grid-template-rows:auto auto auto auto minmax(170px,1fr) auto;gap:14px 20px;align-items:stretch}
+  #v-sistem:not([hidden]) > #p-ext,#v-sistem:not([hidden]) > #p-int{display:contents!important}
+  #v-sistem > .seg{grid-column:1;grid-row:1;align-self:start;justify-self:start;margin:16px;z-index:3;background:rgba(28,32,38,.92);border-color:var(--line2);border-radius:18px}
+  #v-sistem > .seg button{flex:none;padding:0 18px;border-radius:15px}
+  #erouExt,#erouInt{grid-column:1;grid-row:1 / span 6;align-self:start;border-radius:22px}
+  #v-sistem[data-tab="int"] #erouExt,#v-sistem:not([data-tab="int"]) #erouInt{display:none}
+  #p-ext > .cifre.c3{grid-column:2;grid-row:1}
+  #cardTemp{grid-column:2;grid-row:2}
+  .apaCard{grid-column:2;grid-row:3;gap:14px}
+  .actiuni{grid-column:2;grid-row:4}
+  .actiuni button,.actiuni div{height:66px}
+  #gAzi{grid-column:2;grid-row:5;min-height:0;display:flex;flex-direction:column}
+  #gAzi svg{flex:1;min-height:0;height:100%}
+  #verSumar{grid-column:2;grid-row:6}
+  #notaScriere{grid-column:1 / -1;grid-row:7}
+  #p-int > .cifre.c4{display:none}
+  #cardTur{grid-column:1;grid-row:8}
+  #perechi{grid-column:2;grid-row:8}
+  #liniePorniri{grid-column:1 / -1;grid-row:9}
+  .cifra .n{font-size:12.5px}.cifra .v{font-size:20px}
   .lista h2{font-size:14px}.lista .r,.lista .e{font-size:13.5px}
   .patru div span{font-size:12px}.patru div b{font-size:17px}
 
   /* Statistici */
   #v-stat:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  #v-stat > :not(.grafic):not(.card){grid-column:1/-1}
-  #v-stat > .doua{grid-column:1/-1}
+  #v-stat > :not(.grafic):not(.card){grid-column:1 / -1}
+  #v-stat > .doua{grid-column:1 / -1}
   .kpi{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
   .kpi .v{font-size:26px}
   #grafice{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
@@ -306,7 +327,7 @@ a{color:var(--ink)}
         <div class="cifra"><svg class="i plin" aria-hidden="true"><use href="#i-frunza"/></svg><div><div class="n">COP</div><div class="v" id="cCop">–</div></div></div>
       </div>
 
-      <div class="card" style="padding:12px 14px">
+      <div class="card" id="cardTemp" style="padding:12px 14px">
         <h2 class="titlu"><svg class="i" aria-hidden="true"><use href="#i-termo"/></svg>Temperaturi în casă</h2>
         <div id="zone" style="margin-top:4px"></div>
       </div>
@@ -317,6 +338,8 @@ a{color:var(--ink)}
         <button id="aPlecat" data-id="8982" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-valiza"/></svg><span>Plecat de acasă</span></button>
         <button id="aSmart" data-id="30337" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-auto"/></svg><span>Control inteligent</span></button>
       </div>
+      <div class="card grafic doarLat" id="gAzi"></div>
+      <div class="card doarLat" id="verSumar" style="padding:12px 16px"></div>
       <p class="nota" id="notaScriere" hidden></p>
     </div>
 
@@ -350,11 +373,11 @@ a{color:var(--ink)}
         <div class="cifra"><svg class="i" style="width:18px;height:18px;color:var(--ink2)" aria-hidden="true"><use href="#i-vent"/></svg><div><div class="n">Frecvență</div><div class="v" id="dHz">–</div></div></div>
       </div>
 
-      <div class="card lista"><h2>Tur cerut de regulator</h2>
+      <div class="card lista" id="cardTur"><h2>Tur cerut de regulator</h2>
         <div class="patru"><div><span>Afară</span><b id="tAfara">–</b></div><div><span>Coloană</span><b id="tCol">–</b></div><div><span>Parter</span><b id="tPar">–</b></div><div><span>Etaj</span><b id="tEt">–</b></div></div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+      <div id="perechi" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
         <div class="card lista"><h2>Temperaturi pompă</h2>
           <div class="r"><span>Tur</span><b id="pTur">–</b></div><div class="r"><span>Retur</span><b id="pRet">–</b></div><div class="r"><span>ΔT</span><b id="pDt">–</b></div>
         </div>
@@ -366,9 +389,12 @@ a{color:var(--ink)}
         </div>
       </div>
 
-      <div class="card linie"><span>Porniri compresor</span><b id="lPorniri">–</b><span class="sep"></span><span>Wi-Fi</span><b id="lWifi">–</b></div>
+      <div class="card linie" id="liniePorniri"><span>Porniri compresor</span><b id="lPorniri">–</b><span class="sep"></span><span>Wi-Fi</span><b id="lWifi">–</b></div>
 
-      <div class="card linie" style="padding:8px 8px 8px 14px"><span>Cantitate apă caldă</span>
+      <div class="card linie apaCard" style="padding:8px 8px 8px 14px">
+        <div class="tanc doarLat" id="tanc" aria-hidden="true"><span id="tancSus">–</span><span id="tancJos">–</span></div>
+        <span class="doarMobil">Cantitate apă caldă</span>
+        <div class="doarLat" style="flex:1"><b style="font-size:15px;font-weight:700">Apă caldă</b><div class="nota" id="tancNota">cantitate</div></div>
         <div class="seg mic" id="segApa" role="group" aria-label="Cantitate apă caldă" style="background:var(--card2);border:0;border-radius:12px"></div>
       </div>
     </div>
@@ -594,6 +620,8 @@ a{color:var(--ink)}
     pune("iGm", v("781") == null ? "–" : nr(v("781"), 0).replace("-", "−"));
     pune("iCP", grade("7") + " / " + grade("98")); pune("iCE", grade("6") + " / " + grade("97"));
     puneH("iAcm", v("11") == null ? "–" : nr(v("11")) + " <small>°C</small>");
+    pune("tancSus", grade("11")); pune("tancJos", grade("12"));
+    pune("tancNota", (v("25163") || 0) > 0 ? "rezistența a lucrat în ultima oră" : "încălzită doar cu compresorul");
     puneH("dConsum", cuUnit(st.kw, "kW", 2)); puneH("dTermic", cuUnit(st.termic, "kW")); pune("dCop", st.cop == null ? "–" : nr(st.cop));
     puneH("dHz", st.merge ? nr(st.hz, 0) + " <small>Hz</small>" : "oprit");
     pune("tAfara", gradeC("4")); pune("tCol", gradeC("1708")); pune("tPar", gradeC("1707")); pune("tEt", gradeC("1706"));
@@ -722,7 +750,12 @@ a{color:var(--ink)}
     el.addEventListener("pointermove", misca); el.addEventListener("pointerdown", misca); el.addEventListener("pointerleave", ascunde);
   }
 
-  function deseneazaBare(cont) {
+  function deseneazaBare(cont, oreAlese, titluAles) {
+    var oreStat0 = oreStat;
+    if (oreAlese) oreStat = oreAlese;
+    try { deseneazaBareIntern(cont, titluAles); } finally { oreStat = oreStat0; }
+  }
+  function deseneazaBareIntern(cont, titluAles) {
     var peZile = oreStat > 48;
     var W = 342, H = 140, st = 26, dr = 4, sus = 8, jos = 22;
     var acum = Math.floor(Date.now() / 1000), deLa = acum - oreStat * 3600;
@@ -737,7 +770,10 @@ a{color:var(--ink)}
       b = Object.keys(harta).map(function (k) { return harta[k]; }).sort(function (x, y) { return x[0] - y[0]; });
     } else { b = E.filter(function (r) { return r[0] >= deLa - 3600; }); }
     var mxv = b.length ? Math.max.apply(null, b.map(function (r) { return r[1]; })) : 0;
-    var antet = "<header><h2>Curent consumat pe " + (peZile ? "zile" : "ore") + '</h2><div class="legenda"><span>maxim <b>' + nr(mxv) + " kWh</b></span></div></header>";
+    var totB = b.reduce(function (a, r) { return a + r[1]; }, 0), prodB = b.reduce(function (a, r) { return a + r[2]; }, 0);
+    var antet = titluAles
+      ? "<header><h2>" + titluAles + '</h2><div class="legenda"><span>consum <b>' + nr(totB) + " kWh</b></span>" + (totB > 0.05 ? "<span>randament <b>" + nr(prodB / totB) + "</b></span>" : "") + "</div></header>"
+      : "<header><h2>Curent consumat pe " + (peZile ? "zile" : "ore") + '</h2><div class="legenda"><span>maxim <b>' + nr(mxv) + " kWh</b></span></div></header>";
     if (!b.length) { cont.innerHTML = antet + '<p class="gol">Se adună date. Prima coloană apare după ce se încheie o oră întreagă de măsurători.</p>'; return; }
     var pas = peZile ? 86400 : 3600;
     var n = Math.max(1, Math.round(oreStat * 3600 / pas));
@@ -844,6 +880,7 @@ a{color:var(--ink)}
   function arataTab(ext) {
     $("tabExt").setAttribute("aria-selected", String(ext)); $("tabInt").setAttribute("aria-selected", String(!ext));
     $("p-ext").hidden = !ext; $("p-int").hidden = ext;
+    $("v-sistem").setAttribute("data-tab", ext ? "ext" : "int");
     try { localStorage.setItem("tab", ext ? "ext" : "int"); } catch (e) {}
   }
   $("tabExt").addEventListener("click", function () { arataTab(true); });
@@ -875,6 +912,12 @@ a{color:var(--ink)}
       var l = j.lista || [], n = j.deUrmarit || 0;
       var ins = $("insigna"); ins.hidden = !n; ins.textContent = n;
       pune("verRezumat", n ? (n === 1 ? "Un lucru cere atenție." : n + " lucruri cer atenție.") : "Totul arată în regulă.");
+      var rele = l.filter(function (x) { return x.nivel === "atentie" || x.nivel === "problema"; });
+      var bune = l.filter(function (x) { return x.nivel === "ok"; }).length;
+      var sum = $("verSumar");
+      sum.style.borderColor = rele.length ? "rgba(245,184,61,.45)" : "";
+      sum.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:15px;font-weight:700">Verificări</h2><span class="nota" style="color:' + (rele.length ? "#f5b83d" : "var(--ink3)") + '">' + (rele.length ? rele.length + " de urmărit, " : "") + bune + " în regulă</span></div>" +
+        (rele.length ? rele.slice(0, 2).map(function (x) { return '<div style="display:flex;gap:10px;align-items:flex-start;margin-top:8px"><span style="width:9px;height:9px;border-radius:50%;background:' + (x.nivel === "problema" ? "var(--apa)" : "#f5b83d") + ';margin-top:5px;flex:none"></span><div><b>' + escapa(x.titlu) + '</b><div class="nota" style="color:var(--ink2)">' + escapa(x.valoare) + "</div></div></div>"; }).join("") : '<p class="nota" style="margin-top:6px">Totul arată în regulă.</p>');
       $("verLista").innerHTML = l.map(function (x) {
         return '<div class="card ver ' + escapa(x.nivel) + '"><span class="semn" aria-hidden="true"></span><div style="min-width:0"><div class="niv">' + (NIVEL[x.nivel] || "") + "</div><h3>" + escapa(x.titlu) + '</h3><div class="val">' + escapa(x.valoare) + "</div>" + (x.sfat ? '<div class="sfat">' + escapa(x.sfat) + "</div>" : "") + "</div></div>";
       }).join("");
@@ -965,7 +1008,17 @@ a{color:var(--ink)}
       if (!S) toast("Nu pot citi pompa: " + e.message, true);
     });
   }
-  incarca().then(incarcaVerificari);
+  var lat = window.matchMedia ? window.matchMedia("(min-width: 960px)") : { matches: false };
+  function incarcaAzi() {
+    if (!lat.matches) return;
+    cere("api/energie?ore=26").then(function (j) {
+      var e0 = E; E = j.ore || [];
+      try { deseneazaBare($("gAzi"), 24, "Ultimele 24 de ore"); } finally { if (statIncarcat) E = e0; }
+    }).catch(function () {});
+  }
+  if (lat.addEventListener) lat.addEventListener("change", incarcaAzi);
+  setInterval(function () { if (!document.hidden) incarcaAzi(); }, 15 * 60000);
+  incarca().then(incarcaVerificari).then(incarcaAzi);
   setInterval(function () { if (!document.hidden) incarca(); }, 60000);
   setInterval(function () { if (!document.hidden) incarcaVerificari(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden && statIncarcat) incarcaStatistici(); }, 15 * 60000);
