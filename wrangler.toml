@@ -1,6 +1,8 @@
 name = "nibe-mcp"
 main = "worker.js"
 compatibility_date = "2026-11-01"
+# Păstrează variabilele adăugate manual în dashboard la fiecare deploy din Git
+keep_vars = true
 
 # Regenerează panou.js din panou.html înainte de fiecare deploy
 [build]
