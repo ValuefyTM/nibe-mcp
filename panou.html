@@ -193,6 +193,47 @@ a{color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s,transform .2s;max-width:88vw;z-index:10;pointer-events:none}
 .toast.vizibil{opacity:1;transform:translate(-50%,0)}
 .toast.rau{background:var(--apa);color:#fff}
+
+/* ---------- ecrane late: tabletă culcată și desktop ---------- */
+@media (min-width: 960px){
+  body{padding:0 0 32px 104px}
+  main{max-width:1320px;padding:26px 32px 0;gap:18px}
+  .antet h1{font-size:26px}
+  .antet .sub{font-size:14px}
+  .stare{font-size:14px}
+  .varsta{font-size:12.5px}
+  .bara{left:0;top:0;bottom:0;right:auto;width:104px;padding:20px 12px;background:var(--card);border-right:1px solid var(--line)}
+  .bara nav{flex-direction:column;max-width:none;margin:0;background:none;border:0;padding:0;gap:8px}
+  .bara button{flex:none;height:72px;width:100%}
+  .insigna{right:14px;top:8px}
+  .toast{bottom:28px}
+
+  /* Sistem: exteriorul și camera tehnică alături, fără comutator */
+  #v-sistem:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+  #v-sistem > .seg{display:none}
+  #v-sistem:not([hidden]) > #p-ext,#v-sistem:not([hidden]) > #p-int{display:flex!important}
+  .cifra .n{font-size:12px}.cifra .v{font-size:18px}
+  .c4 .cifra .n{font-size:11.5px}.c4 .cifra .v{font-size:17px}
+  .actiuni button,.actiuni div{height:88px;font-size:13px}
+  .lista h2{font-size:14px}.lista .r,.lista .e{font-size:13.5px}
+  .patru div span{font-size:12px}.patru div b{font-size:17px}
+
+  /* Statistici */
+  #v-stat:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  #v-stat > :not(.grafic):not(.card){grid-column:1/-1}
+  #v-stat > .doua{grid-column:1/-1}
+  .kpi{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .kpi .v{font-size:26px}
+  #grafice{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+
+  /* Verificări, Setări */
+  #verLista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-items:start}
+  #v-set{max-width:760px}
+}
+@media (min-width: 600px) and (max-width: 959px){
+  main{max-width:620px}
+  .kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
