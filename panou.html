@@ -38,6 +38,9 @@ svg.i.plin{stroke:none}
 .antet h1{font-size:20px;font-weight:800;line-height:1.1}
 .antet .sub{color:var(--ink3);font-size:12.5px}
 .stare{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);text-align:right}
+.varsta{border:0;background:none;padding:6px 0 6px 12px;margin:-4px 0 -6px;font-size:11.5px;color:var(--ink3);white-space:nowrap}
+.varsta.vechi{color:#f5b83d}
+.varsta.lucreaza{opacity:.55}
 .punct{width:8px;height:8px;border-radius:50%;background:var(--oprit);flex:none}
 .punct.merge{background:var(--ok);animation:puls 2.4s ease-in-out infinite}
 .punct.apa{background:var(--apa)}
@@ -220,7 +223,10 @@ a{color:var(--ink)}
       <h1 id="titluPagina">Casa Aron Gabor</h1>
       <div class="sub" id="subtitlu">NIBE AMS 10-16 + SMO S40</div>
     </div>
-    <div class="stare" id="stare"><span class="punct"></span><span>Se încarcă</span></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px">
+      <div class="stare" id="stare"><span class="punct"></span><span>Se încarcă</span></div>
+      <button type="button" class="varsta" id="varsta" aria-label="Actualizează datele acum">&nbsp;</button>
+    </div>
   </div>
   <div id="alarme" class="col" hidden></div>
 
@@ -890,14 +896,31 @@ a{color:var(--ink)}
   } else { starePush(); }
   if (location.hash === "#verificari") setTimeout(function () { arataVedere("ver"); }, 0);
 
+  // ---------- vârsta datelor ----------
+  function arataVarsta() {
+    var el = $("varsta");
+    if (!S || !S.actualizat) return;
+    var min = Math.max(0, Math.round((Date.now() - S.actualizat) / 60000));
+    el.textContent = min < 1 ? "actualizat acum" : min < 60 ? "actualizat acum " + min + " min" : "actualizat la " + ora(S.actualizat);
+    el.classList.toggle("vechi", min > 15);
+  }
+  $("varsta").addEventListener("click", function () {
+    var el = this;
+    if (el.classList.contains("lucreaza")) return;
+    el.classList.add("lucreaza"); el.textContent = "se actualizează…";
+    incarca().then(function () { el.classList.remove("lucreaza"); arataVarsta(); if (statIncarcat && vedere === "stat") incarcaStatistici(); if (vedere === "ver") incarcaVerificari(); });
+  });
+  setInterval(arataVarsta, 20000);
+
   function deseneaza() {
     var st = stareCalc();
-    deseneazaAntet(st); deseneazaExterior(st); deseneazaInterior(st); deseneazaSetari();
+    deseneazaAntet(st); deseneazaExterior(st); deseneazaInterior(st); deseneazaSetari(); arataVarsta();
     if (statIncarcat) deseneazaSinteza();
   }
   function incarca() {
     return cere("api/stare").then(function (j) { S = j; deseneaza(); }).catch(function (e) {
       $("stare").innerHTML = '<span class="punct"></span><span>Fără legătură</span>';
+      $("varsta").classList.add("vechi");
       if (!S) toast("Nu pot citi pompa: " + e.message, true);
     });
   }
