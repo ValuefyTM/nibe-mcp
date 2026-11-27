@@ -2,9 +2,14 @@ name = "nibe-mcp"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
-# Scriere dezactivată implicit. Schimbă în "true" când vrei să poți modifica setări.
+# Regenerează panou.js din panou.html înainte de fiecare deploy
+[build]
+command = "node build.mjs"
+
+# Scriere activă: panoul poate modifica doar lista PANOU_EDIT din worker.js.
+# Pune "false" ca să revii la doar citire.
 [vars]
-ALLOW_WRITE = "false"
+ALLOW_WRITE = "true"
 MYUPLINK_LANG = "en-US"
 
 # Colectare istoric la 15 minute

@@ -1,8 +1,8 @@
 /**
  * NIBE myUplink — server MCP pentru Cloudflare Workers
  * ----------------------------------------------------
- * Un singur fișier, fără dependențe. Se poate lipi direct în editorul
- * din dashboard-ul Cloudflare sau publica cu `wrangler deploy`.
+ * Fără dependențe externe. Pagina panoului vine din panou.js, generat
+ * din panou.html cu `node build.mjs` (rulat automat la deploy).
  *
  * Variabile (Settings -> Variables and Secrets):
  *   MYUPLINK_CLIENT_ID      (secret)  de pe https://dev.myuplink.com/apps
@@ -19,9 +19,14 @@
  * Cron (Triggers): la 15 minute, salvează citirile în D1.
  *
  * Adresa pentru Claude:  https://<worker>.<cont>.workers.dev/mcp/<MCP_SECRET>
+ * Panoul web:            https://<worker>.<cont>.workers.dev/mcp/<MCP_SECRET>/panou
  */
 
-const VERSIUNE = "1.0.0";
+import PANOU from "./panou.js";
+
+const VERSIUNE = "1.1.0";
+// Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
+const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
 const PROTOCOALE = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const FUS = "Europe/Bucharest";
@@ -420,6 +425,139 @@ async function ruleaza(env, nume, a) {
 }
 
 // ---------------------------------------------------------------------------
+// API pentru panoul web
+// ---------------------------------------------------------------------------
+
+let stareCache = null; // { date, expira }
+
+function limite(p) {
+  const sc = Number(p.scaleValue) || 1;
+  return {
+    min: p.minValue != null ? rotund(p.minValue * sc) : null,
+    max: p.maxValue != null ? rotund(p.maxValue * sc) : null,
+    pas: rotund((p.stepValue || 1) * sc),
+    optiuni: (p.enumValues || []).map((e) => ({ v: Number(e.value), t: curat(e.text) })),
+  };
+}
+
+async function stare(env) {
+  const acum = Date.now();
+  if (stareCache && stareCache.expira > acum) return stareCache.date;
+  const sisteme = await iaSisteme(env);
+  const dev = await dispozitivImplicit(env);
+  const puncte = await iaPuncte(env, dev);
+  const p = {};
+  const edit = {};
+  let ultima = 0;
+  for (const x of puncte) {
+    const id = String(x.parameterId);
+    const o = { v: x.value, u: curat(x.parameterUnit) };
+    const e = (x.enumValues || []).find((k) => String(k.value) === String(x.value));
+    if (e) o.t = curat(e.text);
+    p[id] = o;
+    const t = Date.parse(x.timestamp);
+    if (Number.isFinite(t) && t > ultima) ultima = t;
+    if (PANOU_EDIT.includes(id) && x.writable) edit[id] = limite(x);
+  }
+  const alarme = [];
+  let dispozitiv = null;
+  for (const s of sisteme) {
+    for (const d of s.devices || []) {
+      if (d.id === dev) dispozitiv = { nume: curat(d.product && d.product.name), conexiune: curat(d.connectionState), fw: curat(d.currentFwVersion), sistem: curat(s.name) };
+    }
+    try {
+      const j = await api(env, `/v2/systems/${encodeURIComponent(s.systemId)}/notifications/active?page=1&itemsPerPage=20`);
+      for (const n of (j && j.notifications) || []) {
+        alarme.push({ t: Date.parse(n.createdDatetime), nr: n.alarmNumber, titlu: curat(n.header), text: curat(n.description) });
+      }
+    } catch (e) {
+      // alarmele sunt opționale pentru panou
+    }
+  }
+  const date = { ts: acum, actualizat: ultima || acum, versiune: VERSIUNE, scriere: env.ALLOW_WRITE === "true", istoric: !!env.DB, dispozitiv, p, edit, alarme };
+  stareCache = { date, expira: acum + 15_000 };
+  return date;
+}
+
+async function istoricJson(env, ids, ore) {
+  if (!env.DB) return { pas: 0, serii: {} };
+  await asiguraSchema(env.DB);
+  const dev = await dispozitivImplicit(env);
+  ids = ids.filter((x) => /^\d{1,7}$/.test(x)).slice(0, 12);
+  if (!ids.length) return { pas: 0, serii: {} };
+  ore = Math.max(1, Math.min(Number(ore) || 24, 24 * 400));
+  const deLa = Math.floor(Date.now() / 1000) - Math.round(ore * 3600);
+  const pas = ore <= 48 ? 0 : ore <= 24 * 21 ? 3600 : 86400;
+  const semne = ids.map((_, i) => "?" + (i + 3)).join(",");
+  const sql = pas
+    ? `SELECT parameter_id AS id, CAST(ts / ${pas} AS INTEGER) * ${pas} AS ts, AVG(value) AS v FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN (${semne}) GROUP BY parameter_id, CAST(ts / ${pas} AS INTEGER) ORDER BY 2`
+    : `SELECT parameter_id AS id, ts, value AS v FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN (${semne}) ORDER BY ts`;
+  const r = await env.DB.prepare(sql).bind(dev, deLa, ...ids).all();
+  const serii = {};
+  for (const id of ids) serii[id] = [];
+  for (const x of r.results) {
+    if (serii[x.id]) serii[x.id].push([Number(x.ts), rotund(Number(x.v))]);
+  }
+  return { pas, deLa, serii };
+}
+
+async function seteazaDinPanou(env, id, valoare) {
+  if (env.ALLOW_WRITE !== "true") throw new Error("Modificarea setărilor este oprită pe server.");
+  id = String(id);
+  if (!PANOU_EDIT.includes(id)) throw new Error("Această setare nu poate fi modificată din panou.");
+  const val = Number(valoare);
+  if (!Number.isFinite(val)) throw new Error("Valoarea trebuie să fie un număr.");
+  const dev = await dispozitivImplicit(env);
+  const [p] = await iaPuncte(env, dev, [id]);
+  if (!p || !p.writable) throw new Error("Pompa nu permite modificarea acestei setări.");
+  const l = limite(p);
+  if (l.optiuni.length && !l.optiuni.some((o) => o.v === val)) throw new Error("Valoare nepermisă.");
+  if (!l.optiuni.length && l.min != null && l.max != null && l.max > l.min && (val < l.min || val > l.max)) {
+    throw new Error(`Valoarea trebuie să fie între ${l.min} și ${l.max}.`);
+  }
+  const rasp = await api(env, `/v2/devices/${encodeURIComponent(dev)}/points`, { method: "PATCH", body: { [id]: val } });
+  stareCache = null;
+  return { ok: true, id, valoare: val, raspuns: rasp };
+}
+
+const ANTETE_PAGINA = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow",
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy":
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+};
+
+async function rutePanou(request, env, parti) {
+  const url = new URL(request.url);
+  if (parti[2] === "panou" && parti.length === 3 && request.method === "GET") {
+    return new Response(PANOU, { status: 200, headers: ANTETE_PAGINA });
+  }
+  if (parti[2] !== "api" || parti.length !== 4) return null;
+  try {
+    if (parti[3] === "stare" && request.method === "GET") return json(await stare(env));
+    if (parti[3] === "istoric" && request.method === "GET") {
+      const ids = (url.searchParams.get("ids") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      return json(await istoricJson(env, ids, url.searchParams.get("ore")));
+    }
+    if (parti[3] === "seteaza" && request.method === "POST") {
+      let corp;
+      try {
+        corp = await request.json();
+      } catch {
+        return json({ ok: false, eroare: "Cerere invalidă." }, 400);
+      }
+      return json(await seteazaDinPanou(env, corp && corp.id, corp && corp.valoare));
+    }
+  } catch (e) {
+    return json({ ok: false, eroare: e && e.message ? e.message : "Eroare internă" }, 502);
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Protocol MCP (Streamable HTTP, fără sesiune, răspuns JSON)
 // ---------------------------------------------------------------------------
 
@@ -515,7 +653,10 @@ export default {
       return json(rez);
     }
 
-    if (parti.length > 2) return new Response("Not found", { status: 404 });
+    if (parti.length > 2) {
+      const r = await rutePanou(request, env, parti);
+      return r || new Response("Not found", { status: 404 });
+    }
 
     if (request.method === "OPTIONS") {
       return new Response(null, {

@@ -54,9 +54,19 @@ Trebuie să vezi `"myuplink":"ok"` și numele pompei. Dacă apare `eroare`, mesa
 
 Întrebări de probă: „Ce temperatură are turul acum?”, „Câte porniri a avut compresorul în ultimele 24 de ore?”, „Am alarme active?”.
 
+## Panoul web
+
+```
+https://nibe-mcp.<contul-tau>.workers.dev/mcp/<MCP_SECRET>/panou
+```
+
+Schema camerei tehnice cu temperaturi live, temperaturile dorite pe zone, apă caldă, date despre compresor și grafice din istoric. Pe telefon o poți adăuga pe ecranul principal (Partajare → Adaugă pe ecranul principal).
+
+Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`: temperaturile de referință, cantitatea de apă caldă, „mai multă apă caldă”, modul plecat și controlul inteligent. Pagina se editează în `panou.html`; `panou.js` este generat automat la deploy cu `node build.mjs`.
+
 ## 6. Modificarea setărilor (opțional)
 
-Schimbă `ALLOW_WRITE` în `true` și redeploy. Apare unealta `seteaza_parametru`. myUplink poate cere abonament Premium Manage pentru scriere; dacă valoarea nu se schimbă, acesta e motivul probabil.
+`ALLOW_WRITE` este acum `true` în `wrangler.toml`. Cu el activ merg comenzile din panou și apare unealta MCP `seteaza_parametru`. Pune `false` și fă push ca să revii la doar citire. myUplink poate cere abonament Premium Manage pentru scriere; dacă valoarea nu se schimbă, acesta e motivul probabil.
 
 ## Unelte disponibile
 
