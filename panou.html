@@ -928,6 +928,31 @@ a{color:var(--ink)}
   }
   $("tabExt").addEventListener("click", function () { arataTab(true); });
   $("tabInt").addEventListener("click", function () { arataTab(false); });
+
+  // Glisare stânga / dreapta pe ecranul Sistem: comută între Exterior și Camera tehnică
+  (function () {
+    var zona = $("v-sistem"), x0 = null, y0 = 0, t0 = 0;
+    zona.addEventListener("touchstart", function (e) {
+      x0 = null;
+      if (e.touches.length !== 1 || e.target.closest("input,select,textarea")) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    }, { passive: true });
+    zona.addEventListener("touchend", function (e) {
+      if (x0 === null) return;
+      var a = e.changedTouches[0], dx = a.clientX - x0, dy = a.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 700) return;
+      var ext = zona.getAttribute("data-tab") !== "int";
+      if (dx < 0 && ext) arataTab(false);
+      else if (dx > 0 && !ext) arataTab(true);
+      else return;
+      var panou = $(dx < 0 ? "p-int" : "p-ext");
+      if (panou.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        panou.animate([{ transform: "translateX(" + (dx < 0 ? 28 : -28) + "px)", opacity: .4 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
+      }
+    }, { passive: true });
+    zona.addEventListener("touchcancel", function () { x0 = null; }, { passive: true });
+  })();
   try { if (localStorage.getItem("tab") === "int") arataTab(false); } catch (e) {}
 
   $("segInterval").addEventListener("click", function (ev) {
