@@ -157,6 +157,11 @@ svg.i.plin{stroke:none}
 .cheie i{width:10px;height:10px;border-radius:3px;flex:none}
 .cheie span{flex:1}
 .cheie b{color:var(--ink)}
+.zile{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;align-items:end;height:112px;margin-top:6px}
+.zile div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--ink3);min-width:0}
+.zile b{font-size:12px;color:var(--ink);font-weight:700}
+.zile i{display:block;width:62%;max-width:26px;background:var(--s1);border-radius:4px 4px 0 0;min-height:2px;margin:2px 0 4px}
+.zile .azi{color:var(--ink)}
 .doua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
 .doua span{display:block;font-size:12px;color:var(--ink3)}
 .doua b{font-size:18px;font-weight:800}
@@ -453,6 +458,17 @@ a{color:var(--ink)}
         </div>
       </div>
     </div>
+    <div class="card" style="padding:12px">
+      <h2 style="font-size:15px;font-weight:700">Coloană față de grupuri</h2>
+      <p class="nota" style="margin:4px 0 10px">Cu cât cere turul general peste cel mai cald grup. Ce e în plus se amestecă înapoi.</p>
+      <div class="doua" style="padding:0">
+        <div><span>Acum</span><b id="cAcum">–</b><em id="cAcumD">&nbsp;</em></div>
+        <div><span>Media în interval</span><b id="cMedie">–</b><em id="cMedieD">&nbsp;</em></div>
+      </div>
+      <h3 style="font-size:13px;font-weight:700;margin:14px 0 2px">Porniri pe zi</h3>
+      <div id="cZileGol" class="gol" hidden>Se adună date.</div>
+      <div class="zile" id="cZile" role="img" aria-label="Porniri ale compresorului în ultimele 7 zile"></div>
+    </div>
     <div id="grafice" class="col"></div>
     <div class="card doua">
       <div><span>Rezistență electrică</span><b id="zRez">–</b><em id="zRezD">&nbsp;</em></div>
@@ -502,7 +518,7 @@ a{color:var(--ink)}
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
-  var S = null, E = [], FN = null, oreStat = 24, vedere = "sistem", statIncarcat = false;
+  var S = null, E = [], FN = null, CL = null, oreStat = 24, vedere = "sistem", statIncarcat = false;
   var inAsteptare = {};
 
   function nr(x, z) {
@@ -874,6 +890,25 @@ a{color:var(--ink)}
     var tp = v("28392"), tc = v("28393");
     pune("zTotD", tp != null && tc ? nr(tp, 0) + " kWh produși, randament " + nr(tp / tc) : " ");
 
+    var t1 = v("1708"), tg = Math.max(v("1707") == null ? -99 : v("1707"), v("1706") == null ? -99 : v("1706"));
+    if (t1 == null || tg < -90) { pune("cAcum", "–"); pune("cAcumD", " "); }
+    else { puneH("cAcum", (t1 - tg >= 0 ? "+" : "−") + nr(Math.abs(t1 - tg)) + " <small>°C</small>"); pune("cAcumD", "coloana cere " + nr(t1) + "°, grupurile cel mult " + nr(tg) + "°"); }
+    if (!CL || CL.citiri < 2 || CL.medie == null) { pune("cMedie", "–"); pune("cMedieD", "se adună date"); }
+    else {
+      puneH("cMedie", (CL.medie >= 0 ? "+" : "−") + nr(Math.abs(CL.medie)) + " <small>°C</small>");
+      pune("cMedieD", CL.medieMers == null ? "maxim " + nr(CL.maxim) + "°" : "cu compresorul pornit: " + nr(CL.medieMers) + "°, maxim " + nr(CL.maxim) + "°");
+    }
+    var zl = CL && CL.zile ? CL.zile : [], cuDate = zl.filter(function (z) { return z.porniri != null; });
+    $("cZileGol").hidden = cuDate.length > 0; $("cZile").hidden = !cuDate.length;
+    if (cuDate.length) {
+      var mx = Math.max.apply(null, cuDate.map(function (z) { return z.porniri; }).concat([1]));
+      $("cZile").innerHTML = zl.map(function (z, i) {
+        var d = new Date(z.ts * 1000 + 43200000), eti = i === zl.length - 1 ? "azi" : d.toLocaleDateString("ro-RO", { weekday: "short" }).replace(".", "");
+        if (z.porniri == null) return "<div><span>–</span><span>" + eti + "</span></div>";
+        return '<div' + (i === zl.length - 1 ? ' class="azi"' : "") + ' title="' + d.toLocaleDateString("ro-RO", { day: "numeric", month: "long" }) + ": " + z.porniri + ' porniri"><b>' + z.porniri + '</b><i style="height:' + Math.round(z.porniri / mx * 62) + 'px"></i><span>' + eti + "</span></div>";
+      }).join("");
+    }
+
     if (FN && FN.citiri > 3) {
       $("timpGol").hidden = true; $("timpPlin").hidden = false;
       var n = FN.citiri, parti = [["incalzire", "var(--s1)", "qInc"], ["apa", "var(--apa)", "qApa"], ["degivrare", "var(--s2)", "qDeg"], ["oprit", "var(--oprit)", "qOpr"]];
@@ -898,10 +933,12 @@ a{color:var(--ink)}
     return Promise.all([
       cere("api/energie?ore=" + (oreStat + 2)).catch(function () { return { ore: [] }; }),
       cere("api/functionare?ore=" + oreStat).catch(function () { return null; }),
+      cere("api/coloana?ore=" + oreStat).catch(function () { return null; }),
       cere("api/istoric?ore=" + oreStat + "&ids=" + ids.join(",")).catch(function () { return { serii: {} }; })
     ]).then(function (rez) {
       E = rez[0].ore || []; FN = rez[1];
-      var serii = rez[2].serii || {};
+      CL = rez[2];
+      var serii = rez[3].serii || {};
       serii.cop = E.filter(function (x) { return x[1] > 0.05; }).map(function (x) { return [x[0] + 1800, Math.round(x[2] / x[1] * 100) / 100]; });
       deseneazaBare($("gBare")); if (S) deseneazaSinteza();
       GRAFICE.forEach(function (g, i) { deseneazaGrafic(cont.children[i], g, serii, deLa, acum); });

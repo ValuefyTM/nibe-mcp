@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.6.0";
+const VERSIUNE = "2.7.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -583,6 +583,44 @@ async function functionareJson(env, ore) {
     porniri: r.p0 != null && r.p1 != null ? Math.round(Number(r.p1) - Number(r.p0)) : null };
 }
 
+// Cât cere coloana (sistemul 1) peste grupuri și câte porniri are compresorul pe zi
+async function coloanaJson(env, ore) {
+  const gol = { citiri: 0, medie: null, maxim: null, medieMers: null, zile: [] };
+  if (!env.DB) return gol;
+  await asiguraSchema(env.DB);
+  const dev = await dispozitivImplicit(env);
+  ore = Math.max(1, Math.min(Number(ore) || 24, 24 * 62));
+  const acum = Math.floor(Date.now() / 1000), deLa = acum - Math.round(ore * 3600);
+  const r = await env.DB.prepare(
+    `SELECT COUNT(*) AS n, AVG(dif) AS medie, MAX(dif) AS maxim, AVG(CASE WHEN hz > 0 THEN dif END) AS mers
+     FROM (SELECT s1 - MAX(s2, s3) AS dif, hz FROM (SELECT ts,
+         MAX(CASE WHEN parameter_id = '1708' THEN value END) AS s1,
+         MAX(CASE WHEN parameter_id = '1707' THEN value END) AS s2,
+         MAX(CASE WHEN parameter_id = '1706' THEN value END) AS s3,
+         MAX(CASE WHEN parameter_id = '3096' THEN value END) AS hz
+       FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND parameter_id IN ('1708', '1707', '1706', '3096') GROUP BY ts)
+       WHERE s1 IS NOT NULL AND s2 IS NOT NULL AND s3 IS NOT NULL)`
+  ).bind(dev, deLa).first();
+  // zilele se taie la miezul nopții din România
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Bucharest", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(acum * 1000)).map((x) => [x.type, x.value]));
+  const decalaj = Math.round(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) / 1000) - acum;
+  const azi = Math.floor((acum + decalaj) / 86400);
+  const z = await env.DB.prepare(
+    `SELECT CAST((ts + ?3) / 86400 AS INTEGER) AS zi, MIN(value) AS p0, MAX(value) AS p1 FROM citiri
+     WHERE device_id = ?1 AND parameter_id = '2505' AND ts >= ?2 GROUP BY zi ORDER BY zi`
+  ).bind(dev, (azi - 7) * 86400 - decalaj, decalaj).all();
+  const rand = (z.results || []).map((x) => ({ zi: Number(x.zi), p0: Number(x.p0), p1: Number(x.p1) }));
+  const zile = [];
+  for (let d = azi - 6; d <= azi; d++) {
+    const x = rand.find((q) => q.zi === d);
+    if (!x) { zile.push({ ts: d * 86400 - decalaj, porniri: null }); continue; }
+    const ieri = rand.filter((q) => q.zi < d).pop();
+    zile.push({ ts: d * 86400 - decalaj, porniri: Math.max(0, Math.round(x.p1 - (ieri ? ieri.p1 : x.p0))) });
+  }
+  const rot = (x) => (x == null ? null : Math.round(Number(x) * 10) / 10);
+  return { citiri: Number(r && r.n) || 0, medie: rot(r && r.medie), maxim: rot(r && r.maxim), medieMers: rot(r && r.mers), zile };
+}
+
 async function seteazaDinPanou(env, id, valoare) {
   if (env.ALLOW_WRITE !== "true") throw new Error("Modificarea setărilor este oprită pe server.");
   id = String(id);
@@ -884,7 +922,7 @@ const MANIFEST = JSON.stringify({
   ],
 });
 
-const SERVICE_WORKER = `const CACHE = "casa-v6";
+const SERVICE_WORKER = `const CACHE = "casa-v7";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -954,6 +992,7 @@ async function rutePanou(request, env, sub, sesiune) {
     }
     if (parti[3] === "verificari" && request.method === "GET") return json(await verificariJson(env));
     if (parti[3] === "functionare" && request.method === "GET") return json(await functionareJson(env, url.searchParams.get("ore")));
+    if (parti[3] === "coloana" && request.method === "GET") return json(await coloanaJson(env, url.searchParams.get("ore")));
     if (parti[3] === "energie" && request.method === "GET") return json(await energieJson(env, url.searchParams.get("ore")));
     if (parti[3] === "seteaza" && request.method === "POST") {
       let corp;
