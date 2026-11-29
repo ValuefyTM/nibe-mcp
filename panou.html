@@ -149,7 +149,7 @@ svg.i.plin{stroke:none}
 .grafic .gr{stroke:var(--line);stroke-width:1}
 .subsolg{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);border-top:1px solid var(--line);padding-top:6px;margin-top:2px}
 .subsolg b{color:#e3e5e8}
-.bula{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:12px;white-space:nowrap;transform:translate(-50%,0);display:none;z-index:2}
+.bula{position:absolute;left:0;pointer-events:none;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.4;max-width:calc(100% - 12px);display:none;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .bula i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .gol{color:var(--ink3);font-size:12.5px;padding:16px 2px 8px}
 .timp{display:flex;height:16px;border-radius:8px;overflow:hidden;gap:2px;margin-top:8px}
@@ -761,6 +761,24 @@ a{color:var(--ink)}
     { titlu: "Putere electrică", unit: " kW", zero: true, treapta: true, zec: 2, serii: [{ id: "25165", nume: "pompă", culoare: "var(--s1)" }] }
   ];
 
+  // Bula de la grafice: centrată pe punct, dar împinsă înăuntru ca să nu iasă din ecran
+  function aseazaBula(bula, cont, svg, clientX) {
+    if (getComputedStyle(cont).position === "static") cont.style.position = "relative";
+    bula.style.left = "0px";
+    bula.style.display = "block";
+    var c = cont.getBoundingClientRect(), g = svg.getBoundingClientRect();
+    var w = bula.offsetWidth, cw = cont.clientWidth, m = 6, x = clientX - c.left;
+    bula.style.left = Math.round(Math.max(m, Math.min(cw - w - m, x - w / 2))) + "px";
+    bula.style.top = Math.round(g.top - c.top + 4) + "px";
+  }
+  // pe telefon, bula rămâne până atingi în altă parte
+  document.addEventListener("pointerdown", function (ev) {
+    Array.prototype.forEach.call(document.querySelectorAll(".bula"), function (b) {
+      var cont = b.parentNode;
+      if (b.style.display === "block" && !cont.contains(ev.target) && cont._ascunde) cont._ascunde();
+    });
+  }, { passive: true });
+
   function deseneazaGrafic(cont, g, date, deLa, panaLa) {
     var W = 342, H = 126, st = 26, dr = 4, sus = 8, jos = 22;
     var zec = g.zec != null ? g.zec : 1;
@@ -821,12 +839,12 @@ a{color:var(--ink)}
       var cx = X(ref[0]);
       cursor.setAttribute("x1", cx); cursor.setAttribute("x2", cx); cursor.setAttribute("visibility", "visible");
       bula.innerHTML = "<div style='color:var(--ink3)'>" + new Date(ref[0] * 1000).toLocaleString("ro-RO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</div>" + linii;
-      bula.style.display = "block";
-      bula.style.left = Math.max(74, Math.min(cont.clientWidth - 74, el.offsetLeft + cx / W * r.width)) + "px";
-      bula.style.top = (el.offsetTop + 4) + "px";
+      aseazaBula(bula, cont, el, r.left + cx / W * r.width);
     }
     function ascunde() { bula.style.display = "none"; cursor.setAttribute("visibility", "hidden"); Array.prototype.forEach.call(pc, function (c) { c.setAttribute("visibility", "hidden"); }); }
-    el.addEventListener("pointermove", misca); el.addEventListener("pointerdown", misca); el.addEventListener("pointerleave", ascunde);
+    cont._ascunde = ascunde;
+    el.addEventListener("pointermove", misca); el.addEventListener("pointerdown", misca);
+    el.addEventListener("pointerleave", function (ev) { if (ev.pointerType !== "touch") ascunde(); });
   }
 
   function deseneazaBare(cont, oreAlese, titluAles) {
@@ -883,13 +901,12 @@ a{color:var(--ink)}
       var r = b[Number(tinta.getAttribute("data-i"))], d = new Date(r[0] * 1000);
       var cand = peZile ? d.toLocaleDateString("ro-RO", { weekday: "short", day: "numeric", month: "short" }) : ora(r[0] * 1000) + "–" + ora((r[0] + 3600) * 1000);
       bula.innerHTML = "<div style='color:var(--ink3)'>" + cand + "</div><div>consum <b>" + nr(r[1], 2) + " kWh</b>" + (cost(r[1]) ? " (" + cost(r[1]) + ")" : "") + "</div><div>căldură produsă <b>" + nr(r[2], 2) + " kWh</b></div>" + (r[1] > 0.05 ? "<div>randament <b>" + nr(r[2] / r[1]) + "</b></div>" : "");
-      bula.style.display = "block";
       var cr = el.getBoundingClientRect(), tr = tinta.getBoundingClientRect();
-      bula.style.left = Math.max(84, Math.min(cont.clientWidth - 84, el.offsetLeft + tr.left - cr.left + tr.width / 2)) + "px";
-      bula.style.top = (el.offsetTop + 4) + "px";
+      aseazaBula(bula, cont, el, tr.left + tr.width / 2);
     }
+    cont._ascunde = function () { bula.style.display = "none"; };
     el.addEventListener("pointermove", arata); el.addEventListener("pointerdown", arata);
-    el.addEventListener("pointerleave", function () { bula.style.display = "none"; });
+    el.addEventListener("pointerleave", function (ev) { if (ev.pointerType !== "touch") bula.style.display = "none"; });
   }
 
   function deseneazaSinteza() {
