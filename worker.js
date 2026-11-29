@@ -18,7 +18,7 @@
  * Legături (Bindings):
  *   DB  -> bază de date D1 (opțional, pentru istoric)
  *
- * Cron (Triggers): la 15 minute, salvează citirile în D1.
+ * Cron (Triggers): la 5 minute salvează valorile care se schimbă repede, la 15 minute pe toate.
  *
  * Adresa pentru Claude:  https://<worker>.<cont>.workers.dev/mcp/<MCP_SECRET>
  * Panoul web:            https://<worker>.<cont>.workers.dev/mcp/<MCP_SECRET>/panou
@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.7.0";
+const VERSIUNE = "2.8.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -170,16 +170,26 @@ async function asiguraSchema(db) {
   schemaGata = true;
 }
 
-async function colecteaza(env) {
+// Valorile care se schimbă repede (cele din panou și din verificări) se salvează la 5 minute.
+// Toate celelalte se salvează o dată la 15 minute, ca baza de date să nu crească degeaba.
+const RAPIDE = ["4", "54", "57", "121", "7", "98", "6", "97", "11", "12", "32628", "781", "1708", "1707", "1706", "2494", "2491", "2495", "2496", "2497", "2767",
+  "3094", "3095", "3096", "3170", "3354", "23899", "3098", "2002", "14952", "10897", "15069", "24391", "55087", "1755", "2505", "2506", "24982", "25165", "27335",
+  "24386", "32814", "65", "829", "56135", "25154", "25155", "25157", "25158", "25159", "25161", "25162", "25163", "28392", "28393", "48351", "48352", "48353",
+  "45001", "45002", "45003", "30338", "7086", "8982", "30337", "1839", "1841", "1842", "1843"];
+
+async function colecteaza(env, fortat) {
   if (!env.DB) return { salvat: 0, mesaj: "Baza de date D1 nu este legată (binding DB)." };
   await asiguraSchema(env.DB);
   const sisteme = await iaSisteme(env);
   const ts = Math.floor(Date.now() / 1000);
+  const minut = new Date(ts * 1000).getUTCMinutes();
+  const complet = fortat === true || minut % 15 < 5;
+  const cuNume = fortat === true || (complet && minut < 5);
   let salvat = 0;
   for (const s of sisteme) {
     for (const d of s.devices || []) {
       if (env.DEVICE_ID && d.id !== env.DEVICE_ID) continue;
-      const puncte = await iaPuncte(env, d.id);
+      const puncte = await iaPuncte(env, d.id, complet ? null : RAPIDE);
       const st = [];
       for (const p of puncte) {
         const v = Number(p.value);
@@ -189,10 +199,12 @@ async function colecteaza(env) {
           env.DB.prepare("INSERT OR REPLACE INTO citiri (device_id, parameter_id, ts, value) VALUES (?1, ?2, ?3, ?4)")
             .bind(d.id, String(p.parameterId), ts, v)
         );
-        st.push(
-          env.DB.prepare("INSERT OR REPLACE INTO parametri (device_id, parameter_id, name, unit, category) VALUES (?1, ?2, ?3, ?4, ?5)")
-            .bind(d.id, String(p.parameterId), curat(p.parameterName), curat(p.parameterUnit), curat(p.category))
-        );
+        if (cuNume) {
+          st.push(
+            env.DB.prepare("INSERT OR REPLACE INTO parametri (device_id, parameter_id, name, unit, category) VALUES (?1, ?2, ?3, ?4, ?5)")
+              .bind(d.id, String(p.parameterId), curat(p.parameterName), curat(p.parameterUnit), curat(p.category))
+          );
+        }
         salvat++;
       }
       for (let i = 0; i < st.length; i += 100) {
@@ -202,7 +214,7 @@ async function colecteaza(env) {
   }
   // curățare o dată pe zi (în jurul orei 03:00 UTC)
   const d = new Date();
-  if (d.getUTCHours() === 3 && d.getUTCMinutes() < 15) {
+  if (d.getUTCHours() === 3 && d.getUTCMinutes() < 5) {
     const zile = parseInt(env.RETENTIE_ZILE || "730", 10);
     await env.DB.prepare("DELETE FROM citiri WHERE ts < ?1").bind(ts - zile * 86400).run();
   }
@@ -259,7 +271,7 @@ function unelte(env) {
       name: "istoric",
       title: "Istoric parametru",
       description:
-        "Istoricul unui parametru din citirile salvate la 15 minute: prima și ultima valoare, diferența (utilă pentru contoare precum porniri sau ore de funcționare), minim, maxim, medie și seria de valori. " +
+        "Istoricul unui parametru din citirile salvate (la 5 minute pentru valorile principale, la 15 minute pentru restul): prima și ultima valoare, diferența (utilă pentru contoare precum porniri sau ore de funcționare), minim, maxim, medie și seria de valori. " +
         "ID-ul parametrului se află cu 'citeste_parametri'.",
       inputSchema: {
         type: "object",
@@ -374,7 +386,7 @@ async function ruleaza(env, nume, a) {
         "SELECT COUNT(*) AS n, MIN(value) AS mn, MAX(value) AS mx, AVG(value) AS av, MIN(ts) AS t0, MAX(ts) AS t1 FROM citiri WHERE device_id = ?1 AND parameter_id = ?2 AND ts >= ?3"
       ).bind(dev, pid, deLa).first();
       if (!st || !st.n) {
-        return `Nu există citiri salvate pentru parametrul ${pid} în ultimele ${ore} ore. Colectarea rulează la 15 minute după ce ai activat cron-ul.`;
+        return `Nu există citiri salvate pentru parametrul ${pid} în ultimele ${ore} ore. Colectarea rulează la 5 minute după ce ai activat cron-ul.`;
       }
       const prima = await env.DB.prepare("SELECT value FROM citiri WHERE device_id = ?1 AND parameter_id = ?2 AND ts = ?3").bind(dev, pid, st.t0).first();
       const ultima = await env.DB.prepare("SELECT value FROM citiri WHERE device_id = ?1 AND parameter_id = ?2 AND ts = ?3").bind(dev, pid, st.t1).first();
@@ -382,7 +394,7 @@ async function ruleaza(env, nume, a) {
       let rows;
       if (agregare === "brut") {
         rows = (await env.DB.prepare(
-          "SELECT ts, value AS v FROM citiri WHERE device_id = ?1 AND parameter_id = ?2 AND ts >= ?3 ORDER BY ts DESC LIMIT 300"
+          "SELECT ts, value AS v FROM citiri WHERE device_id = ?1 AND parameter_id = ?2 AND ts >= ?3 ORDER BY ts DESC LIMIT 600"
         ).bind(dev, pid, deLa).all()).results.reverse();
       } else {
         const pas = agregare === "ora" ? 3600 : 86400;
@@ -554,10 +566,10 @@ async function energieJson(env, ore) {
   return { ore: Array.from(pe.values()).map((a) => [a[0], rotund(a[1]), rotund(a[2]), rotund(a[3])]) };
 }
 
-// Cum a lucrat compresorul: din citirile la 15 minute, fiecare citire este încadrată
+// Cum a lucrat compresorul: din citirile salvate, fiecare citire este încadrată
 // la încălzire, apă caldă, degivrare sau oprit. Pornirile vin din contorul pompei.
 async function functionareJson(env, ore) {
-  const gol = { citiri: 0, incalzire: 0, apa: 0, degivrare: 0, oprit: 0, porniri: null };
+  const gol = { citiri: 0, incalzire: 0, apa: 0, degivrare: 0, oprit: 0, porniri: null, pasMin: 5 };
   if (!env.DB) return gol;
   await asiguraSchema(env.DB);
   const dev = await dispozitivImplicit(env);
@@ -568,7 +580,7 @@ async function functionareJson(env, ore) {
        SUM(CASE WHEN def > 0 THEN 1 ELSE 0 END) AS deg,
        SUM(CASE WHEN def = 0 AND hz > 0 AND apa <> 0 THEN 1 ELSE 0 END) AS apa,
        SUM(CASE WHEN def = 0 AND hz > 0 AND apa = 0 THEN 1 ELSE 0 END) AS inc,
-       MIN(porn) AS p0, MAX(porn) AS p1
+       MIN(porn) AS p0, MAX(porn) AS p1, MIN(ts) AS t0, MAX(ts) AS t1
      FROM (SELECT ts,
          MAX(CASE WHEN parameter_id = '3096' THEN value END) AS hz,
          COALESCE(MAX(CASE WHEN parameter_id = '2002' THEN value END), 0) AS apa,
@@ -579,7 +591,8 @@ async function functionareJson(env, ore) {
   ).bind(dev, deLa).first();
   if (!r || !r.n) return gol;
   const n = Number(r.n), inc = Number(r.inc) || 0, apa = Number(r.apa) || 0, deg = Number(r.deg) || 0;
-  return { citiri: n, incalzire: inc, apa, degivrare: deg, oprit: Math.max(0, n - inc - apa - deg),
+  const pasMin = n > 1 ? Math.max(1, (Number(r.t1) - Number(r.t0)) / (n - 1) / 60) : 5;
+  return { citiri: n, incalzire: inc, apa, degivrare: deg, oprit: Math.max(0, n - inc - apa - deg), pasMin: Math.round(pasMin * 10) / 10,
     porniri: r.p0 != null && r.p1 != null ? Math.round(Number(r.p1) - Number(r.p0)) : null };
 }
 
@@ -817,13 +830,14 @@ async function verificari(env, p, alarme, actualizat) {
     const dev = await dispozitivImplicit(env);
     const fn = await functionareJson(env, 24);
     const merge = fn.incalzire + fn.apa + fn.degivrare;
-    if (fn.citiri >= 32 && fn.porniri != null && fn.porniri > 0) {
-      const med = (merge * 15) / fn.porniri;
+    const destule = fn.citiri * fn.pasMin >= 480;
+    if (destule && fn.porniri != null && fn.porniri > 0) {
+      const med = (merge * fn.pasMin) / fn.porniri;
       const val = `${fn.porniri} porniri în 24 h, în medie ${n1(med, 0)} min`;
       if (med < 10) pune("ciclare", "problema", "Compresorul pornește și se oprește prea des", val, "Ține zonele deschise (temperaturi dorite egale cu cele reale) și cere instalatorului să coboare pragul de pornire la grade-minute.");
       else if (med < 20) pune("ciclare", "atentie", "Reprize scurte ale compresorului", val, "Urmărește câteva zile. Dacă rămâne așa la vreme blândă, coboară pragul de pornire la grade-minute.");
       else pune("ciclare", "ok", "Reprizele compresorului", val, "");
-      if (fn.citiri >= 32 && fn.degivrare / fn.citiri > 0.15) pune("degivrare", "atentie", "Degivrări dese", `${n1((fn.degivrare / fn.citiri) * 100, 0)}% din timp`, "E normal la 0–5 °C cu ceață. Dacă apare pe vreme uscată, verifică unitatea exterioară să nu fie obturată.", false);
+      if (destule && fn.degivrare / fn.citiri > 0.15) pune("degivrare", "atentie", "Degivrări dese", `${n1((fn.degivrare / fn.citiri) * 100, 0)}% din timp`, "E normal la 0–5 °C cu ceață. Dacă apare pe vreme uscată, verifică unitatea exterioară să nu fie obturată.", false);
     } else pune("ciclare", "necunoscut", "Reprizele compresorului", "se adună date", "");
 
     const en = (await energieJson(env, 24 * 8)).ore;
@@ -922,7 +936,7 @@ const MANIFEST = JSON.stringify({
   ],
 });
 
-const SERVICE_WORKER = `const CACHE = "casa-v7";
+const SERVICE_WORKER = `const CACHE = "casa-v8";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -1215,7 +1229,7 @@ export default {
       }
       if (env.DB) {
         try {
-          const c = await colecteaza(env);
+          const c = await colecteaza(env, true);
           rez.colectare = c;
         } catch (e) {
           rez.colectare = "eroare: " + e.message;

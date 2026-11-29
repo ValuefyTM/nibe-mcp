@@ -14,9 +14,9 @@ command = "node build.mjs"
 ALLOW_WRITE = "true"
 MYUPLINK_LANG = "en-US"
 
-# Colectare istoric la 15 minute
+# Colectare istoric la 5 minute (valorile principale) și la 15 minute (toate)
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/5 * * * *"]
 
 # Istoric: baza D1 "nibe-istoric" (ID-ul nu este secret)
 [[d1_databases]]

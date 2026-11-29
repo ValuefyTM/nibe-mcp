@@ -74,7 +74,7 @@ Din panou se pot modifica doar setările din lista `PANOU_EDIT` din `worker.js`.
 
 Panoul este o aplicație web instalabilă. Pe iPhone: deschide adresa în Safari, Partajare → „Adaugă pe ecranul principal”, apoi deschide aplicația de pe ecranul principal. În Setări → Notificări apeși „Activează notificările”. Pe iPhone notificările merg doar din aplicația instalată (iOS 16.4 sau mai nou).
 
-Ecranul **Verificări** arată ce evaluează serverul la fiecare 15 minute: alarme, legătura cu pompa, randament, reprizele compresorului, rezistența electrică, tur cerut, debit, apă caldă. O notificare pleacă doar când o verificare se înrăutățește, nu la fiecare rulare. Cheile de semnare și abonările stau în baza D1 (tabelele `config` și `abonari`).
+Ecranul **Verificări** arată ce evaluează serverul la fiecare 5 minute: alarme, legătura cu pompa, randament, reprizele compresorului, rezistența electrică, tur cerut, debit, apă caldă. O notificare pleacă doar când o verificare se înrăutățește, nu la fiecare rulare. Cheile de semnare și abonările stau în baza D1 (tabelele `config` și `abonari`).
 
 ### Link scurt, cu parolă
 
@@ -95,7 +95,7 @@ Schimbarea parolei deconectează toate dispozitivele. După 5 parole greșite, a
 | `lista_sisteme` | sistemele și dispozitivele din cont |
 | `citeste_parametri` | valorile curente, cu filtru după text sau ID |
 | `alarme` | alarme active sau tot istoricul lor |
-| `istoric` | evoluția unui parametru din citirile salvate la 15 minute |
+| `istoric` | evoluția unui parametru din citirile salvate la 5 minute (valorile principale) sau la 15 minute (restul) |
 | `seteaza_parametru` | modifică o setare (doar cu `ALLOW_WRITE=true`) |
 
 ## De știut
