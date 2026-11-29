@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.8.0";
+const VERSIUNE = "2.8.1";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -936,7 +936,7 @@ const MANIFEST = JSON.stringify({
   ],
 });
 
-const SERVICE_WORKER = `const CACHE = "casa-v8";
+const SERVICE_WORKER = `const CACHE = "casa-v9";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

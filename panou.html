@@ -105,6 +105,8 @@ svg.i.plin{stroke:none}
 .pas button:disabled{color:var(--oprit);cursor:not-allowed}
 .pas output{min-width:66px;text-align:center;font-weight:700;font-size:16px}
 .pas.asteapta output{color:var(--or)}
+.pas{position:relative}
+.pas .timp-t{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:2px;background:var(--or);transform-origin:left center;transform:scaleX(0);pointer-events:none}
 
 .actiuni{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .actiuni button,.actiuni div{height:76px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:#e8e9eb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11.5px;line-height:1.15;padding:0 4px;text-align:center}
@@ -519,7 +521,7 @@ a{color:var(--ink)}
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var S = null, E = [], FN = null, CL = null, oreStat = 24, vedere = "sistem", statIncarcat = false;
-  var inAsteptare = {};
+  var inAsteptare = {}, ASTEAPTA_MS = 3000;
 
   function nr(x, z) {
     if (x == null || isNaN(x)) return "–";
@@ -628,6 +630,7 @@ a{color:var(--ink)}
         var pas = b.parentNode, id = pas.getAttribute("data-id");
         if (!poateEdita(id)) return;
         var e = S.edit[id], acum = inAsteptare[id] ? inAsteptare[id].val : v(id);
+        var rand = pas.parentNode.querySelector('[data-rol="acum"]');
         if (acum == null) return;
         var nou = Math.round((acum + Number(b.getAttribute("data-d")) * (e.pas || 0.5)) * 10) / 10;
         if (e.min != null && nou < e.min) nou = e.min;
@@ -635,18 +638,35 @@ a{color:var(--ink)}
         if (inAsteptare[id]) clearTimeout(inAsteptare[id].timer);
         pas.classList.add("asteapta");
         pas.querySelector("output").textContent = nr(nou) + " °C";
-        inAsteptare[id] = { val: nou, timer: setTimeout(function () {
-          var val = inAsteptare[id].val;
+        // așteaptă să termini de apăsat; trimite doar valoarea finală
+        var bara = pas.querySelector(".timp-t");
+        if (!bara) { bara = document.createElement("i"); bara.className = "timp-t"; bara.setAttribute("aria-hidden", "true"); pas.appendChild(bara); }
+        if (bara.animate) {
+          bara.getAnimations().forEach(function (a) { a.cancel(); });
+          bara.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ASTEAPTA_MS, easing: "linear", fill: "forwards" });
+        }
+        if (rand) rand.textContent = "Se trimite " + nr(nou) + " °C în câteva secunde…";
+        var cerere = { val: nou };
+        cerere.timer = setTimeout(function () {
+          if (inAsteptare[id] !== cerere) return;
+          var val = cerere.val;
+          cerere.trimis = true;
+          if (rand) rand.textContent = "Se trimite " + nr(val) + " °C…";
           var z = ZONE.filter(function (x) { return x.ref === id; })[0];
           // senzorul coloanei stă în aceeași cutie cu cel de la parter, deci primesc aceeași țintă
           if (z && z.siSi && poateEdita(z.siSi)) trimite(z.siSi, val, null, true);
-          trimite(id, val).then(function () { delete inAsteptare[id]; pas.classList.remove("asteapta"); });
-        }, 900) };
+          trimite(id, val).then(function () {
+            if (inAsteptare[id] !== cerere) return;
+            delete inAsteptare[id]; pas.classList.remove("asteapta");
+            if (rand && z) rand.textContent = "Actual: " + gradeC(z.camera);
+          });
+        }, ASTEAPTA_MS);
+        inAsteptare[id] = cerere;
       });
     }
     ZONE.forEach(function (z, i) {
       var r = cutie.children[i];
-      r.querySelector('[data-rol="acum"]').textContent = "Actual: " + gradeC(z.camera);
+      if (!inAsteptare[z.ref]) r.querySelector('[data-rol="acum"]').textContent = "Actual: " + gradeC(z.camera);
       var pas = r.querySelector(".pas"), ok = !!poateEdita(z.ref);
       pas.querySelectorAll("button").forEach(function (b) { b.disabled = !ok; });
       if (!inAsteptare[z.ref]) pas.querySelector("output").textContent = gradeC(z.ref);
