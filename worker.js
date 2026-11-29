@@ -814,7 +814,7 @@ async function verificari(env, p, alarme, actualizat) {
   const incalzeste = hz > 0 && !degiv && !apa;
   const cCol = v("1708"), cPar = v("1707"), cEt = v("1706");
   if (incalzeste && cCol != null && cPar != null && cEt != null && cCol - Math.max(cPar, cEt) > 4) {
-    pune("curba", "atentie", "Pompa face apă mai caldă decât cer zonele", `coloană ${n1(cCol)}°, zone cel mult ${n1(Math.max(cPar, cEt))}°`, "Coboară curba sistemului 1 cu o treaptă (meniul 1.30.1) sau ridică temperaturile dorite pe zone.", false);
+    pune("curba", "atentie", "Pompa face apă mai caldă decât cer zonele", `coloană ${n1(cCol)}°, zone cel mult ${n1(Math.max(cPar, cEt))}°`, "Grupurile nu pot trece peste sistemul 1, deci nu îl coborî sub ele. Întreabă instalatorul de funcția „sistem de climatizare prioritizat”, care aliniază coloana la cel mai cald grup.", false);
   } else pune("curba", "ok", "Tur cerut de coloană și de zone", cCol == null ? "–" : `coloană ${n1(cCol)}°, zone ${n1(Math.max(cPar || 0, cEt || 0))}°`, "");
   const gm = v("781");
   if (gm != null && gm < -400) pune("gm", "problema", "Pompa nu ține pasul cu cererea", `grade-minute ${n1(gm, 0)}`, "Dacă durează mai mult de câteva ore pe ger, verifică filtrele și debitul. Altfel poate porni rezistența electrică.");
