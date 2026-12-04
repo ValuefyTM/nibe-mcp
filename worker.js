@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.9.0";
+const VERSIUNE = "2.9.1";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -237,7 +237,7 @@ async function colecteaza(env, fortat) {
 // ---------------------------------------------------------------------------
 
 const J_IDS = ["781", "3096", "2505", "3098", "2002", "24391", "45001", "45002", "45003", "8982", "7086", "30337",
-  "24386", "27335", "57", "4", "2494", "2491", "11", "48351", "48352", "48353"];
+  "25165", "27335", "57", "4", "2494", "2491", "11", "48351", "48352", "48353"];
 const J_ZONE = { "45001": "Tur general", "45002": "Parter", "45003": "Etaj" };
 const J_COMUTATOARE = { "8982": "Plecat de acasă", "7086": "Mai multă apă caldă", "30337": "Control inteligent" };
 
@@ -247,7 +247,7 @@ function jNr(x, z = 1) {
 }
 
 function jStare(r) {
-  const p = Number.isFinite(r["24386"]) ? r["24386"] / 1000 : r["27335"];
+  const p = Number.isFinite(r["25165"]) ? r["25165"] : r["27335"];
   return `${jNr(r["3096"], 0)}\u00a0Hz · ${jNr(p, 1)}\u00a0kW · DM ${jNr(r["781"], 0)} · tur ${jNr(r["57"])}\u00a0°C · afară ${jNr(r["4"])}\u00a0°C`;
 }
 
