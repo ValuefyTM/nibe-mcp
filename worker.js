@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.8.2";
+const VERSIUNE = "2.9.0";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -210,6 +210,16 @@ async function colecteaza(env, fortat) {
       for (let i = 0; i < st.length; i += 100) {
         await env.DB.batch(st.slice(i, i + 100));
       }
+      try {
+        const v = {};
+        for (const p of puncte) {
+          const x = Number(p.value);
+          if (Number.isFinite(x) && x > -3276) v[String(p.parameterId)] = x;
+        }
+        await jurnalLive(env, d.id, v, ts);
+      } catch (e) {
+        console.error("Jurnal eșuat:", e && e.message);
+      }
     }
   }
   // curățare o dată pe zi (în jurul orei 03:00 UTC)
@@ -217,8 +227,182 @@ async function colecteaza(env, fortat) {
   if (d.getUTCHours() === 3 && d.getUTCMinutes() < 5) {
     const zile = parseInt(env.RETENTIE_ZILE || "730", 10);
     await env.DB.prepare("DELETE FROM citiri WHERE ts < ?1").bind(ts - zile * 86400).run();
+    await env.DB.prepare("DELETE FROM jurnal WHERE ts < ?1").bind(ts - 365 * 86400).run();
   }
   return { salvat, ts };
+}
+
+// ---------------------------------------------------------------------------
+// Jurnal: evenimente deduse din citirile de la 5 minute
+// ---------------------------------------------------------------------------
+
+const J_IDS = ["781", "3096", "2505", "3098", "2002", "24391", "45001", "45002", "45003", "8982", "7086", "30337",
+  "24386", "27335", "57", "4", "2494", "2491", "11", "48351", "48352", "48353"];
+const J_ZONE = { "45001": "Tur general", "45002": "Parter", "45003": "Etaj" };
+const J_COMUTATOARE = { "8982": "Plecat de acasă", "7086": "Mai multă apă caldă", "30337": "Control inteligent" };
+
+function jNr(x, z = 1) {
+  if (x === undefined || x === null || !Number.isFinite(x)) return "–";
+  return String(rotund(x, z)).replace(".", ",");
+}
+
+function jStare(r) {
+  const p = Number.isFinite(r["24386"]) ? r["24386"] / 1000 : r["27335"];
+  return `${jNr(r["3096"], 0)}\u00a0Hz · ${jNr(p, 1)}\u00a0kW · DM ${jNr(r["781"], 0)} · tur ${jNr(r["57"])}\u00a0°C · afară ${jNr(r["4"])}\u00a0°C`;
+}
+
+function jMin(a, b) {
+  return Math.max(1, Math.round((b - a) / 60));
+}
+
+// Un pas: compară citirea curentă `v` cu starea `st` și întoarce evenimentele. Funcție pură (folosită și la reconstituire).
+function jurnalPas(st, v, ts) {
+  const ev = [];
+  const add = (nivel, tip, text) => ev.push({ ts, nivel, tip, text });
+  if (!st || !st.ref) return { st: { ref: v, prev: v, refTs: ts, ultimTs: ts, inceput: {} }, ev };
+  // citiri forțate la câteva secunde una de alta (test, actualizare manuală): nu spun nimic nou
+  if (ts - (st.ultimTs || 0) < 150) return { st, ev };
+  const r = st.ref;
+  const p = st.prev || r;
+  const ac = (id) => Number.isFinite(v[id]) && Number.isFinite(p[id]);
+  st.inceput = st.inceput || {};
+
+  // Date înghețate: aceleași valori la mai mulți senzori care se schimbă mereu => automatizarea nu mai trimite.
+  const inghetat = ["781", "2494", "2491", "4"].every((id) => Number.isFinite(v[id]) && v[id] === p[id]);
+  if (inghetat) {
+    st.inghetat = (st.inghetat || 0) + 1;
+    if (st.inghetat === 2) add("atentie", "offline", `Automatizarea nu mai trimite date. Ultima stare: ${jStare(r)}`);
+    st.prev = v;
+    st.ultimTs = ts;
+    return { st, ev };
+  }
+
+  // Repornire automatizare: gradele-minut sar brusc spre zero.
+  const dm0 = r["781"], dm1 = v["781"];
+  // (cu compresorul oprit gradele-minut nu au cum să urce brusc; după pornire SMO începe de la ~ -40)
+  const repornit = Number.isFinite(dm0) && Number.isFinite(dm1) && dm0 <= -70 && dm1 >= -60 && dm1 - dm0 >= 30 &&
+    (v["3096"] === 0 || st.inghetat > 0 || dm1 - dm0 >= 60);
+  if (repornit) {
+    const fara = st.inghetat ? `, după ~${jMin(st.refTs, ts)} min fără date` : "";
+    add("problema", "repornire", `Automatizarea a repornit${fara}. Înainte: ${jStare(r)}. Acum: DM ${jNr(dm1, 0)}`);
+  } else if (st.inghetat >= 2) {
+    add("ok", "online", `Datele au revenit după ~${jMin(st.refTs, ts)}\u00a0min, fără repornire`);
+  }
+  st.inghetat = 0;
+
+  // Degivrare
+  if (ac("3098") && p["3098"] === 0 && v["3098"] === 1) {
+    add("info", "degivrare", `Degivrare pornită · afară ${jNr(v["4"])}\u00a0°C`);
+    st.inceput.degivrare = ts;
+  } else if (ac("3098") && p["3098"] === 1 && v["3098"] === 0) {
+    const d = st.inceput.degivrare ? ` după ~${jMin(st.inceput.degivrare, ts)}\u00a0min` : "";
+    add("info", "degivrare", `Degivrare terminată${d}`);
+    st.inceput.degivrare = null;
+  }
+
+  // Apă caldă (vana QN10 pe boiler)
+  if (ac("2002") && p["2002"] === 0 && v["2002"] === 1) {
+    add("info", "apa", `Încălzire apă caldă pornită · boiler ${jNr(v["11"])}\u00a0°C`);
+    st.inceput.apa = ts;
+  } else if (ac("2002") && p["2002"] === 1 && v["2002"] === 0) {
+    const d = st.inceput.apa ? ` după ~${jMin(st.inceput.apa, ts)}\u00a0min` : "";
+    add("info", "apa", `Apă caldă gata${d} · boiler ${jNr(v["11"])}\u00a0°C`);
+    st.inceput.apa = null;
+  }
+
+  // Compresor
+  const inDegivrare = v["3098"] === 1 || p["3098"] === 1;
+  if (!repornit && !inDegivrare && ac("3096")) {
+    if (p["3096"] === 0 && v["3096"] > 0) add("info", "compresor", `Compresor pornit · ${jNr(v["3096"], 0)}\u00a0Hz · DM ${jNr(dm1, 0)}`);
+    else if (p["3096"] > 0 && v["3096"] === 0) add("info", "compresor", `Compresor oprit · mergea la ${jNr(p["3096"], 0)}\u00a0Hz · DM ${jNr(dm1, 0)}`);
+  }
+  if (ac("2505") && ac("3096")) {
+    const porniri = v["2505"] - p["2505"];
+    const vazute = p["3096"] === 0 && v["3096"] > 0 ? 1 : 0;
+    if (porniri - vazute >= 2) add("atentie", "compresor", `${porniri - vazute} porniri scurte ale compresorului în 5\u00a0min`);
+  }
+
+  // Rezistență electrică
+  if (ac("24391") && p["24391"] === 0 && v["24391"] > 0) add("atentie", "rezistenta", `Rezistența electrică a pornit · ${jNr(v["24391"] / 1000, 0)}\u00a0kW · DM ${jNr(dm1, 0)}`);
+  else if (ac("24391") && p["24391"] > 0 && v["24391"] === 0) add("info", "rezistenta", "Rezistența electrică s-a oprit");
+
+  // Setări
+  for (const id of Object.keys(J_ZONE)) {
+    if (ac(id) && v[id] !== p[id]) add("setare", "setare", `Temperatură cerută ${J_ZONE[id]}: ${jNr(p[id])} → ${jNr(v[id])}\u00a0°C`);
+  }
+  for (const id of Object.keys(J_COMUTATOARE)) {
+    if (ac(id) && v[id] !== p[id]) add("setare", "setare", `${J_COMUTATOARE[id]}: ${v[id] ? "pornit" : "oprit"}`);
+  }
+
+  st.ref = v;
+  st.prev = v;
+  st.refTs = ts;
+  st.ultimTs = ts;
+  return { st, ev };
+}
+
+async function jurnalScrie(env, ev) {
+  for (let i = 0; i < ev.length; i += 50) {
+    await env.DB.batch(ev.slice(i, i + 50).map((e) =>
+      env.DB.prepare("INSERT INTO jurnal (ts, nivel, tip, text) VALUES (?1, ?2, ?3, ?4)").bind(e.ts, e.nivel, e.tip, e.text)));
+  }
+}
+
+async function jurnalSchema(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS jurnal (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, nivel TEXT, tip TEXT, text TEXT)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS jurnal_ts ON jurnal (ts)"),
+  ]);
+}
+
+// Prima rulare: reconstituie ultimele 7 zile din citirile salvate.
+async function jurnalReconstituie(env, deviceId, panaLa) {
+  const de = panaLa - 7 * 86400;
+  const semne = J_IDS.map((_, i) => "?" + (i + 4)).join(",");
+  const rez = await env.DB.prepare(
+    `SELECT ts, parameter_id, value FROM citiri WHERE device_id = ?1 AND ts >= ?2 AND ts <= ?3 AND parameter_id IN (${semne}) ORDER BY ts`
+  ).bind(deviceId, de, panaLa, ...J_IDS).all();
+  const pe = new Map();
+  for (const r of rez.results || []) {
+    if (!pe.has(r.ts)) pe.set(r.ts, {});
+    pe.get(r.ts)[r.parameter_id] = r.value;
+  }
+  let st = null;
+  const toate = [];
+  for (const [ts, v] of pe) {
+    if (!["781", "2494", "2491", "4", "3096"].every((id) => Number.isFinite(v[id]))) continue;
+    const r = jurnalPas(st, v, ts);
+    st = r.st;
+    toate.push(...r.ev);
+  }
+  await jurnalScrie(env, toate);
+  return st;
+}
+
+async function jurnalLive(env, deviceId, v, ts) {
+  if (!Number.isFinite(v["781"])) return;
+  await jurnalSchema(env);
+  const cheie = "jurnal_st_" + deviceId;
+  let st = await cfgGet(env, cheie);
+  if (!st) st = await jurnalReconstituie(env, deviceId, ts - 1);
+  if (st && st.ultimTs >= ts) return;
+  const mic = {};
+  for (const id of J_IDS) if (Number.isFinite(v[id])) mic[id] = v[id];
+  // La citirile rapide lipsesc unele valori: le păstrăm pe cele anterioare.
+  const prev = (st && st.prev) || {};
+  for (const id of J_IDS) if (!(id in mic) && id in prev) mic[id] = prev[id];
+  const r = jurnalPas(st, mic, ts);
+  await jurnalScrie(env, r.ev);
+  await cfgSet(env, cheie, r.st);
+}
+
+async function jurnalJson(env, ore) {
+  if (!env.DB) return { evenimente: [] };
+  await jurnalSchema(env);
+  const h = Math.min(Math.max(parseFloat(ore) || 48, 1), 24 * 90);
+  const de = Math.floor(Date.now() / 1000) - h * 3600;
+  const rez = await env.DB.prepare("SELECT ts, nivel, tip, text FROM jurnal WHERE ts >= ?1 ORDER BY ts DESC, id DESC LIMIT 1500").bind(de).all();
+  return { ore: h, evenimente: rez.results || [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -936,7 +1120,7 @@ const MANIFEST = JSON.stringify({
   ],
 });
 
-const SERVICE_WORKER = `const CACHE = "casa-v10";
+const SERVICE_WORKER = `const CACHE = "casa-v11";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -1008,6 +1192,7 @@ async function rutePanou(request, env, sub, sesiune) {
     if (parti[3] === "functionare" && request.method === "GET") return json(await functionareJson(env, url.searchParams.get("ore")));
     if (parti[3] === "coloana" && request.method === "GET") return json(await coloanaJson(env, url.searchParams.get("ore")));
     if (parti[3] === "energie" && request.method === "GET") return json(await energieJson(env, url.searchParams.get("ore")));
+    if (parti[3] === "jurnal" && request.method === "GET") return json(await jurnalJson(env, url.searchParams.get("ore")));
     if (parti[3] === "seteaza" && request.method === "POST") {
       let corp;
       try {

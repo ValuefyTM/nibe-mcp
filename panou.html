@@ -46,6 +46,34 @@ svg.i.plin{stroke:none}
 .punct.apa{background:var(--apa)}
 .punct.gheata{background:var(--s2)}
 
+.btnJ{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink2);display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.btnJ svg.i{width:17px;height:17px}
+.btnJ:hover{color:var(--ink)}
+#jurnal{position:fixed;inset:0;z-index:60;background:rgba(6,8,10,.72);display:flex;justify-content:center;align-items:flex-end}
+#jurnal .term{width:100%;max-width:760px;height:min(86vh,820px);background:#0b0d10;border:1px solid var(--line2);border-bottom:0;border-radius:14px 14px 0 0;display:flex;flex-direction:column;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:11.5px;line-height:1.5;color:#c9ccd1;padding-bottom:env(safe-area-inset-bottom)}
+@media (min-width:760px){#jurnal{align-items:center}#jurnal .term{border-radius:14px;border-bottom:1px solid var(--line2)}}
+#jurnal .jBara{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.07)}
+#jurnal .jBara b{font-weight:600;color:#f4f4f5;flex:1}
+#jurnal .jBara button{border:0;background:none;color:#a3a8b0;font:inherit;padding:4px 6px;border-radius:6px}
+#jurnal .filtre{display:flex;flex-wrap:wrap;gap:4px 9px;font-size:11px;padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.07);color:#6e747d}
+#jurnal .filtre button{border:0;background:none;font:inherit;color:#8b919a;padding:2px 0}
+#jurnal .filtre button[aria-pressed="true"]{color:#f4f4f5;text-decoration:underline;text-underline-offset:3px}
+#jurnal .filtre .sep{color:#3a3f47}
+#jurnal .rez{padding:6px 12px;color:#8b919a;border-bottom:1px solid rgba(255,255,255,.07)}
+#jurnal .linii{flex:1;overflow:auto;padding:6px 0 14px;-webkit-overflow-scrolling:touch}
+#jurnal .l{display:grid;grid-template-columns:38px 30px 1fr;gap:6px;padding:1px 12px}
+#jurnal .l:hover{background:rgba(255,255,255,.03)}
+#jurnal .l .o{color:#6e747d}
+#jurnal .l .t{font-weight:700}
+#jurnal .zi{padding:10px 12px 3px;color:#5d636c}
+#jurnal .problema .t,#jurnal .problema .x{color:#ff6b61}
+#jurnal .atentie .t,#jurnal .atentie .x{color:#f5b83d}
+#jurnal .ok .t,#jurnal .ok .x{color:#3ad14f}
+#jurnal .setare .t,#jurnal .setare .x{color:#7db8ff}
+#jurnal .info .t{color:#8b919a}
+#jurnal .jGol{padding:16px 12px;color:#6e747d}
+
 .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:3px}
 .seg button{flex:1;height:42px;border:0;border-radius:19px;background:none;color:var(--ink2);font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 .seg button[aria-selected="true"],.seg button[aria-pressed="true"]{background:linear-gradient(#ffab38,#f58a0b);color:var(--or-ink);font-weight:800;box-shadow:0 4px 16px -4px var(--or)}
@@ -287,8 +315,28 @@ a{color:var(--ink)}
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></symbol>
   <symbol id="i-scut" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
   <symbol id="i-clopot" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="i-jurnal" viewBox="0 0 24 24"><path d="M4 7l5 5-5 5M12 18h8"/></symbol>
   <symbol id="i-ceas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 </svg>
+
+<div id="jurnal" hidden>
+  <div class="term" role="dialog" aria-modal="true" aria-labelledby="jTitlu">
+    <div class="jBara"><b id="jTitlu">jurnal · pompă</b><button type="button" id="jReincarca" aria-label="Reîncarcă jurnalul">↻</button><button type="button" id="jInchide" aria-label="Închide jurnalul">✕</button></div>
+    <div class="filtre" id="jFiltre">
+      <button type="button" data-f="toate" aria-pressed="true">toate</button>
+      <button type="button" data-f="probleme" aria-pressed="false">probleme</button>
+      <button type="button" data-f="compresor" aria-pressed="false">compresor</button>
+      <button type="button" data-f="apa" aria-pressed="false">apă caldă</button>
+      <button type="button" data-f="setare" aria-pressed="false">setări</button>
+      <span class="sep">|</span>
+      <button type="button" data-o="24" aria-pressed="true">24h</button>
+      <button type="button" data-o="168" aria-pressed="false">7z</button>
+      <button type="button" data-o="720" aria-pressed="false">30z</button>
+    </div>
+    <div class="rez" id="jRez">…</div>
+    <div class="linii" id="jLinii" tabindex="0"></div>
+  </div>
+</div>
 
 <main>
   <div class="antet">
@@ -297,6 +345,7 @@ a{color:var(--ink)}
       <h1 id="titluPagina">Casa Aron Gabor</h1>
       <div class="sub" id="subtitlu">NIBE AMS 10-16 + SMO S40</div>
     </div>
+    <button type="button" class="btnJ" id="btnJurnal" aria-label="Jurnal de evenimente" title="Jurnal"><svg class="i" aria-hidden="true"><use href="#i-jurnal"/></svg></button>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px">
       <div class="stare" id="stare"><span class="punct"></span><span>Se încarcă</span></div>
       <button type="button" class="varsta" id="varsta" aria-label="Actualizează datele acum">&nbsp;</button>
@@ -1121,6 +1170,58 @@ a{color:var(--ink)}
     navigator.serviceWorker.register("sw.js").then(function (r) { swReg = r; starePush(); }).catch(function () { starePush(); });
   } else { starePush(); }
   if (location.hash === "#verificari") setTimeout(function () { arataVedere("ver"); }, 0);
+
+  // ---------- jurnal ----------
+  var J = { ev: [], f: "toate", ore: 24, t: null, deschis: false };
+  var J_ET = { repornire: "REP", offline: "OFF", online: "ON", compresor: "CMP", degivrare: "DEG", apa: "APĂ", rezistenta: "REZ", setare: "SET" };
+  var J_GRUP = { probleme: function (e) { return e.nivel === "problema" || e.nivel === "atentie"; },
+    compresor: function (e) { return e.tip === "compresor" || e.tip === "degivrare" || e.tip === "repornire" || e.tip === "rezistenta"; },
+    apa: function (e) { return e.tip === "apa"; }, setare: function (e) { return e.tip === "setare"; } };
+  function jZi(ms) { return new Date(ms).toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long" }); }
+  function jDeseneaza() {
+    var ev = J.ev, f = J_GRUP[J.f];
+    var n = function (tip) { return ev.filter(function (e) { return e.tip === tip; }).length; };
+    var porn = ev.filter(function (e) { return e.tip === "compresor" && /pornit/.test(e.text); }).length;
+    var rep = n("repornire");
+    var apa = ev.filter(function (e) { return e.tip === "apa" && /pornit/.test(e.text); }).length;
+    var deg = ev.filter(function (e) { return e.tip === "degivrare" && /pornită/.test(e.text); }).length;
+    $("jRez").innerHTML = '<span style="color:' + (rep ? "#ff6b61" : "#3ad14f") + '">reporniri ' + rep + "</span> · porniri " + porn + " · degivrări " + deg + " · apă caldă " + apa;
+    var lista = f ? ev.filter(f) : ev;
+    if (!lista.length) { $("jLinii").innerHTML = '<div class="jGol">' + (ev.length ? "Nimic în categoria asta." : "Niciun eveniment în intervalul ales.") + "</div>"; return; }
+    var h = [], ziAnt = "";
+    lista.forEach(function (e) {
+      var ms = e.ts * 1000, z = jZi(ms);
+      if (z !== ziAnt) { h.push('<div class="zi">── ' + escapa(z) + " ──</div>"); ziAnt = z; }
+      h.push('<div class="l ' + escapa(e.nivel) + '"><span class="o">' + ora(ms) + '</span><span class="t">' + (J_ET[e.tip] || "···") + '</span><span class="x">' + escapa(e.text) + "</span></div>");
+    });
+    $("jLinii").innerHTML = h.join("");
+  }
+  function jIncarca() {
+    $("jReincarca").textContent = "…";
+    return cere("api/jurnal?ore=" + J.ore).then(function (j) { J.ev = j.evenimente || []; jDeseneaza(); })
+      .catch(function (e) { $("jLinii").innerHTML = '<div class="jGol">Nu pot citi jurnalul: ' + escapa(e.message) + "</div>"; })
+      .then(function () { $("jReincarca").textContent = "↻"; });
+  }
+  function jDeschide() {
+    $("jurnal").hidden = false; J.deschis = true; document.body.style.overflow = "hidden";
+    jIncarca(); $("jInchide").focus();
+    clearInterval(J.t); J.t = setInterval(function () { if (!document.hidden) jIncarca(); }, 60000);
+  }
+  function jInchide() {
+    $("jurnal").hidden = true; J.deschis = false; document.body.style.overflow = ""; clearInterval(J.t); $("btnJurnal").focus();
+  }
+  $("btnJurnal").addEventListener("click", jDeschide);
+  $("jInchide").addEventListener("click", jInchide);
+  $("jReincarca").addEventListener("click", jIncarca);
+  $("jurnal").addEventListener("click", function (e) { if (e.target === this) jInchide(); });
+  document.addEventListener("keydown", function (e) { if (J.deschis && e.key === "Escape") jInchide(); });
+  $("jFiltre").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var grup = b.dataset.f ? "f" : "o";
+    this.querySelectorAll("button[data-" + grup + "]").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    if (grup === "f") { J.f = b.dataset.f; jDeseneaza(); } else { J.ore = +b.dataset.o; jIncarca(); }
+  });
+  if (location.hash === "#jurnal") setTimeout(jDeschide, 0);
 
   // ---------- vârsta datelor ----------
   function arataVarsta() {
