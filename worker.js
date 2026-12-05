@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.9.1";
+const VERSIUNE = "2.9.2";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -300,8 +300,11 @@ function jurnalPas(st, v, ts) {
     st.inceput.degivrare = null;
   }
 
-  // Apă caldă (vana QN10 pe boiler)
-  if (ac("2002") && p["2002"] === 0 && v["2002"] === 1) {
+  // Apă caldă (vana QN10 pe boiler). La degivrare vana trece și ea pe boiler: nu e ciclu de apă caldă.
+  const degivreaza = v["3098"] === 1 || p["3098"] === 1;
+  if (degivreaza && !st.inceput.apa) {
+    // vana pe boiler din cauza degivrării
+  } else if (ac("2002") && p["2002"] === 0 && v["2002"] === 1) {
     add("info", "apa", `Încălzire apă caldă pornită · boiler ${jNr(v["11"])}\u00a0°C`);
     st.inceput.apa = ts;
   } else if (ac("2002") && p["2002"] === 1 && v["2002"] === 0) {
@@ -311,8 +314,7 @@ function jurnalPas(st, v, ts) {
   }
 
   // Compresor
-  const inDegivrare = v["3098"] === 1 || p["3098"] === 1;
-  if (!repornit && !inDegivrare && ac("3096")) {
+  if (!repornit && !degivreaza && ac("3096")) {
     if (p["3096"] === 0 && v["3096"] > 0) add("info", "compresor", `Compresor pornit · ${jNr(v["3096"], 0)}\u00a0Hz · DM ${jNr(dm1, 0)}`);
     else if (p["3096"] > 0 && v["3096"] === 0) add("info", "compresor", `Compresor oprit · mergea la ${jNr(p["3096"], 0)}\u00a0Hz · DM ${jNr(dm1, 0)}`);
   }
