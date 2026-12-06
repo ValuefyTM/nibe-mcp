@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.9.2";
+const VERSIUNE = "2.9.3";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -280,8 +280,8 @@ function jurnalPas(st, v, ts) {
   // Repornire automatizare: gradele-minut sar brusc spre zero.
   const dm0 = r["781"], dm1 = v["781"];
   // (cu compresorul oprit gradele-minut nu au cum să urce brusc; după pornire SMO începe de la ~ -40)
-  const repornit = Number.isFinite(dm0) && Number.isFinite(dm1) && dm0 <= -70 && dm1 >= -60 && dm1 - dm0 >= 30 &&
-    (v["3096"] === 0 || st.inghetat > 0 || dm1 - dm0 >= 60);
+  const repornit = Number.isFinite(dm0) && Number.isFinite(dm1) && dm0 <= -70 && dm1 - dm0 >= 30 &&
+    ((dm1 >= -60 && (v["3096"] === 0 || st.inghetat > 0 || dm1 - dm0 >= 60)) || (dm1 >= -90 && dm1 - dm0 >= 150));
   if (repornit) {
     const fara = st.inghetat ? `, după ~${jMin(st.refTs, ts)} min fără date` : "";
     add("problema", "repornire", `Automatizarea a repornit${fara}. Înainte: ${jStare(r)}. Acum: DM ${jNr(dm1, 0)}`);
