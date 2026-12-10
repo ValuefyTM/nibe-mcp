@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.9.3";
+const VERSIUNE = "2.9.4";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -236,7 +236,7 @@ async function colecteaza(env, fortat) {
 // Jurnal: evenimente deduse din citirile de la 5 minute
 // ---------------------------------------------------------------------------
 
-const J_IDS = ["781", "3096", "2505", "3098", "2002", "24391", "45001", "45002", "45003", "8982", "7086", "30337",
+const J_IDS = ["781", "2495", "3096", "2505", "3098", "2002", "24391", "45001", "45002", "45003", "8982", "7086", "30337",
   "25165", "27335", "57", "4", "2494", "2491", "11", "48351", "48352", "48353"];
 const J_ZONE = { "45001": "Tur general", "45002": "Parter", "45003": "Etaj" };
 const J_COMUTATOARE = { "8982": "Plecat de acasă", "7086": "Mai multă apă caldă", "30337": "Control inteligent" };
@@ -268,7 +268,9 @@ function jurnalPas(st, v, ts) {
   st.inceput = st.inceput || {};
 
   // Date înghețate: aceleași valori la mai mulți senzori care se schimbă mereu => automatizarea nu mai trimite.
-  const inghetat = ["781", "2494", "2491", "4"].every((id) => Number.isFinite(v[id]) && v[id] === p[id]);
+  // (la funcționare stabilă DM poate sta pe loc ore întregi; de aceea cerem să stea pe loc și refularea și puterea)
+  const inghetat = ["781", "2494", "2491", "4", "2495", "25165"].every((id) => !Number.isFinite(v[id]) || v[id] === p[id]) &&
+    ["781", "2494", "2491", "4"].every((id) => Number.isFinite(v[id]));
   if (inghetat) {
     st.inghetat = (st.inghetat || 0) + 1;
     if (st.inghetat === 2) add("atentie", "offline", `Automatizarea nu mai trimite date. Ultima stare: ${jStare(r)}`);
