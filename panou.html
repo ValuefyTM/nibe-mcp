@@ -588,6 +588,25 @@ a{color:var(--ink)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  // Browsere mai vechi (de ex. tablete industriale cu Android vechi) nu știu unitatea cqw:
+  // o înlocuim cu o variabilă calculată din lățimea imaginii.
+  (function () {
+    try { if (window.CSS && CSS.supports && CSS.supports("width", "1cqw")) return; } catch (e) {}
+    var inloc = function (t) { return t.replace(/(-?\d*\.?\d+)cqw/g, "calc(var(--u, 4px) * $1)"); };
+    document.querySelectorAll("style").forEach(function (st) { if (st.textContent.indexOf("cqw") >= 0) st.textContent = inloc(st.textContent); });
+    document.querySelectorAll("[style*='cqw']").forEach(function (el) { el.setAttribute("style", inloc(el.getAttribute("style"))); });
+    var masoara = function () {
+      document.querySelectorAll(".erou").forEach(function (e) { if (e.clientWidth) e.style.setProperty("--u", (e.clientWidth / 100) + "px"); });
+    };
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(masoara);
+      document.querySelectorAll(".erou").forEach(function (e) { ro.observe(e); });
+    }
+    window.addEventListener("resize", masoara);
+    window.addEventListener("load", masoara);
+    masoara();
+  })();
+
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
