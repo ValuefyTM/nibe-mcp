@@ -27,7 +27,7 @@
 import PANOU from "./panou.js";
 import IMAGINI from "./imagini.js";
 
-const VERSIUNE = "2.9.4";
+const VERSIUNE = "2.9.5";
 // Setările pe care panoul web are voie să le modifice (restul rămân doar prin unealta MCP)
 const PANOU_EDIT = ["45001", "45002", "45003", "30338", "7086", "30337", "8982"];
 const API_IMPLICIT = "https://api.myuplink.com";
@@ -1271,6 +1271,10 @@ ${mesaj ? '<p class="er" role="alert">' + mesaj + "</p>" : ""}
 
 async function ruteParola(request, env, parti) {
   const url = new URL(request.url);
+  if (url.protocol === "http:") {
+    url.protocol = "https:";
+    return Response.redirect(url.toString(), 301);
+  }
   const cale = parti.join("/");
 
   if (cale === "intra" && request.method === "POST") {
@@ -1297,7 +1301,7 @@ async function ruteParola(request, env, parti) {
     const token = exp + "." + (await semneaza(env, String(exp)));
     return new Response(null, {
       status: 303,
-      headers: { Location: "/", "Set-Cookie": `${COOKIE}=${token}; Max-Age=${AN}; Path=/; HttpOnly; Secure; SameSite=Lax`, "Cache-Control": "no-store" },
+      headers: { Location: "/?intrat=1", "Set-Cookie": `${COOKIE}=${token}; Max-Age=${AN}; Path=/; HttpOnly; Secure; SameSite=Lax`, "Cache-Control": "no-store" },
     });
   }
 
@@ -1313,7 +1317,14 @@ async function ruteParola(request, env, parti) {
     if (st) return st;
   }
   const ok = await sesiuneValida(request, env);
-  if (cale === "") return ok ? rutePanou(request, env, ["panou"], true) : paginaIntrare("");
+  if (cale === "") {
+    if (ok) return rutePanou(request, env, ["panou"], true);
+    // Parola a fost corectă, dar browserul nu a trimis cookie-ul înapoi.
+    if (url.searchParams.get("intrat") === "1") {
+      return paginaIntrare("Parola e corectă, dar browserul nu a păstrat sesiunea. Deschide adresa direct în Safari sau Chrome (nu din Messenger, WhatsApp sau Gmail), cu https:// la început, și verifică să nu fie blocate cookie-urile.");
+    }
+    return paginaIntrare("");
+  }
   if (parti[0] === "img") return ok ? rutePanou(request, env, parti, true) : new Response("Not found", { status: 404 });
   if (parti[0] === "api") {
     if (!ok) return json({ ok: false, eroare: "Sesiunea a expirat. Reîncarcă pagina și introdu parola." }, 401);
