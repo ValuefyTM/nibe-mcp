@@ -291,6 +291,28 @@ a{color:var(--ink)}
   #verLista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;align-items:start}
   #v-set{max-width:760px}
 }
+
+/* Tabletă pe verticală (ecran mare, portret): totul mai mare, imaginea sus pe toată lățimea, cardurile pe două coloane */
+@media (min-width: 960px) and (orientation: portrait){
+  body{zoom:1.32;padding-bottom:96px}
+  main{max-width:none;padding:0 20px}
+  .bara{top:auto;bottom:18px}
+  .toast{bottom:90px}
+  #v-sistem:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;gap:14px 16px}
+  #erouExt,#erouInt{grid-column:1 / -1;grid-row:1}
+  #v-sistem > .seg{grid-column:1 / -1;grid-row:1}
+  #p-ext > .cifre.c3{grid-column:1 / -1;grid-row:2}
+  #cardTemp{grid-column:1;grid-row:3}
+  .apaCard{grid-column:2;grid-row:3}
+  .actiuni{grid-column:1 / -1;grid-row:4}
+  #gAzi{grid-column:1;grid-row:5;min-height:220px}
+  #verSumar{grid-column:2;grid-row:5}
+  #notaScriere{grid-column:1 / -1;grid-row:6}
+  #cardTur{grid-column:1 / -1;grid-row:7}
+  #perechi{grid-column:1 / -1;grid-row:8}
+  #liniePorniri{grid-column:1 / -1;grid-row:9}
+  #grafice{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (min-width: 600px) and (max-width: 959px){
   main{max-width:620px}
   .kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
